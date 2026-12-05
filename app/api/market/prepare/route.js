@@ -1,0 +1,39 @@
+import { route } from '../../../../lib/api';
+import { MarketError, cleanTraits, prepareAccept, prepareBulkList, prepareBuy, prepareCancelOffer, prepareDelist, prepareList, prepareOffer, prepareSweep } from '../../../../lib/market';
+
+export const dynamic = 'force-dynamic';
+
+const id = (v) => (typeof v === 'string' ? v.slice(0, 64) : '');
+
+/**
+ * Body: { action, ... } for the signed-in wallet to sign:
+ *   list { asset, usd } · delist { listingId } · buy { listingId }
+ *   offer { asset | collectionId, usd, days (1|7|30), quantity } · cancel_offer { offerId } · accept { offerId, asset? }
+ *   sweep { collectionId, count, maxUsd?, sort? (price|rarity|new), traits? { type: [values] } } · bulk_list { items: [{ asset, usd }] }  (these two return { batch: [...] })
+ */
+export const POST = route(
+  async ({ request, user }) => {
+    const b = (await request.json().catch(() => null)) ?? {};
+    switch (b.action) {
+      case 'list':
+        return prepareList(user, { asset: id(b.asset), usd: b.usd });
+      case 'delist':
+        return prepareDelist(user, id(b.listingId));
+      case 'buy':
+        return prepareBuy(user, id(b.listingId));
+      case 'offer':
+        return prepareOffer(user, { asset: b.asset ? id(b.asset) : null, collectionId: id(b.collectionId), usd: b.usd, days: b.days, quantity: b.quantity });
+      case 'sweep':
+        return prepareSweep(user, { collectionId: id(b.collectionId), count: b.count, maxUsd: b.maxUsd, sort: String(b.sort ?? 'price'), traits: cleanTraits(b.traits) });
+      case 'bulk_list':
+        return prepareBulkList(user, { items: b.items });
+      case 'cancel_offer':
+        return prepareCancelOffer(user, id(b.offerId));
+      case 'accept':
+        return prepareAccept(user, id(b.offerId), b.asset ? id(b.asset) : null);
+      default:
+        throw new MarketError('Bad request');
+    }
+  },
+  { scope: 'market', max: 30 }
+);

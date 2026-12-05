@@ -1,0 +1,1309 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Modal, TxSteps, WalletCancelled, short, solscanAccount, solscanTx, symbol, useApi, useMe, useSigner, useTxFlow, usd } from './client';
+import Pager from './Pager';
+import Loader from './Loader';
+import Img from './Img';
+
+// The Candybook marketplace: listings, offers and sales, on collection pages, NFT pages and the wallet.
+
+const MARKET = { prepareUrl: '/api/market/prepare', submitUrl: '/api/market/submit' };
+
+function PriceField({ value, onChange, label, note }) {
+  return (
+    <label className="field">
+      <span className="label">{label}</span>
+      <div className="price-input">
+        <span aria-hidden="true">$</span>
+        <input className="input" inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value.replace(/[^0-9.]/g, ''))} placeholder="0.00" autoFocus />
+      </div>
+      {note && <span className="note small">{note}</span>}
+    </label>
+  );
+}
+
+/** Pick one of your NFTs from a collection (in your wallet, or listed by you) to sell into a collection offer. */
+function NftPicker({ c, picked, onPick }) {
+  const api = useApi();
+  const [list, setList] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    Promise.all([api(`/api/my-nfts?collection=${c.collectionAddress}`), api('/api/market/mine')])
+      .then(([w, m]) => {
+        const listed = m.listings.filter((l) => l.slug === c.slug).map((l) => ({ id: l.asset, name: l.name, image: l.image, listed: true }));
+        setList([...w.nfts.map((n) => ({ id: n.id, name: n.name, image: n.image })), ...listed]);
+      })
+      .catch((e) => setError(e.message));
+  }, [api, c.collectionAddress, c.slug]);
+  if (error) return <p className="error">{error}</p>;
+  if (!list) return <Loader small label="Loading your NFTs" />;
+  if (!list.length) return <p className="note">You don&apos;t hold any NFTs from this collection.</p>;
+  return (
+    <div className="thumbs pick-grid">
+      {list.map((n) => (
+        <button key={n.id} type="button" className={`thumb${picked === n.id ? ' on' : ''}`} onClick={() => onPick(n.id)} aria-pressed={picked === n.id}>
+          {n.image ? <Img src={n.image} alt={n.name} loading="lazy" /> : <span className="thumb-blank">🍬</span>}
+          <figcaption>
+            {n.name}
+            {n.listed ? ' · listed' : ''}
+          </figcaption>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * One marketplace transaction in a popup. `job`: { title, body, actionLabel, doneText, ask?, pick?, prepareUrl?, submitUrl? }.
+ * `ask` asks for a USD price first ({ label, note, initial, cta }); `pick` asks which NFT to sell ({ c }).
+ */
+export function MarketModal({ job, onClose }) {
+  const me = useMe();
+  const flow = useTxFlow(me.wallet, { prepareUrl: job.prepareUrl ?? MARKET.prepareUrl, submitUrl: job.submitUrl ?? MARKET.submitUrl });
+  const [price, setPrice] = useState(job.ask?.initial != null ? String(job.ask.initial) : '');
+  const [asset, setAsset] = useState(null);
+  const [days, setDays] = useState(7);
+  const [qty, setQty] = useState('1');
+  const started = useRef(false);
+  const needsInput = Boolean(job.ask || job.pick);
+  useEffect(() => {
+    if (needsInput || started.current || !me.wallet) return;
+    started.current = true;
+    flow.prepare(job.body);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me.wallet]);
+  const done = flow.stage === 'done';
+  const close = () => onClose(done);
+
+  let body;
+  if (flow.stage === 'idle' && flow.busy) body = <Loader small label="Getting the transaction ready" />;
+  else if (flow.stage === 'idle' && needsInput) {
+    const ready = job.pick ? Boolean(asset) : Number(price) > 0 && (!job.ask?.quantity || (Number(qty) >= 1 && Number(qty) <= 20));
+    body = (
+      <form
+        className="stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ready)
+            flow.prepare({
+              ...job.body,
+              ...(job.ask ? { usd: price } : {}),
+              ...(job.pick ? { asset } : {}),
+              ...(job.ask?.offer ? { days, quantity: job.ask.quantity ? Number(qty) || 1 : 1 } : {}),
+            });
+        }}
+      >
+        {job.ask && <PriceField value={price} onChange={setPrice} label={job.ask.label} note={job.ask.note} />}
+        {job.ask?.quantity && (
+          <label className="field">
+            <span className="label">How many NFTs (up to 20)</span>
+            <input className="input" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value.replace(/[^0-9]/g, '').slice(0, 2))} />
+            <span className="note small">Each holder who accepts sells you one, until you have this many. We lock the offer {Number(qty) > 1 ? `× ${Number(qty)}` : ''} plus the fee.</span>
+          </label>
+        )}
+        {job.ask?.offer && (
+          <div className="field">
+            <span className="label">Offer ends after</span>
+            <div className="row gap-xs" role="radiogroup" aria-label="Offer ends after">
+              {[1, 7, 30].map((d) => (
+                <button key={d} type="button" role="radio" aria-checked={days === d} className={`btn small-btn grow ${days === d ? 'primary' : 'ghost'}`} onClick={() => setDays(d)}>
+                  {d === 1 ? '1 day' : `${d} days`}
+                </button>
+              ))}
+            </div>
+            <span className="note small">Whatever isn&apos;t accepted by then comes back to your wallet automatically.</span>
+          </div>
+        )}
+        {job.pick && <NftPicker c={job.pick.c} picked={asset} onPick={setAsset} />}
+        {flow.error && <p className="error">{flow.error}</p>}
+        <div className="row">
+          <button type="button" className="btn ghost grow" onClick={close}>
+            Cancel
+          </button>
+          <button type="submit" className="btn primary grow" disabled={!ready}>
+            {job.ask?.cta ?? 'Continue'}
+          </button>
+        </div>
+      </form>
+    );
+  } else if (flow.stage === 'idle' && !flow.error) body = <Loader small label="Getting the transaction ready" />;
+  else body = <TxSteps flow={flow} actionLabel={job.actionLabel} doneText={job.doneText} onDone={() => onClose(true)} />;
+
+  return (
+    <Modal title={job.title} onClose={close}>
+      {body}
+      {flow.stage === 'idle' && flow.error && !needsInput && (
+        <button type="button" className="btn ghost" onClick={close}>
+          Close
+        </button>
+      )}
+    </Modal>
+  );
+}
+
+/**
+ * Several marketplace transactions in one go (sweep, bulk list): prepares them all, then you approve
+ * them one after another in your wallet and each is sent as soon as it's signed.
+ */
+export function BatchModal({ job, onClose }) {
+  const me = useMe();
+  const api = useApi();
+  const sign = useSigner(me.wallet);
+  const [prep, setPrep] = useState(null);
+  const [topUp, setTopUp] = useState(null);
+  const [error, setError] = useState('');
+  const [state, setState] = useState({}); // id -> 'signing' | 'sending' | 'done' | 'skipped' | error text
+  const [running, setRunning] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current || !me.wallet) return;
+    started.current = true;
+    api(job.prepareUrl ?? MARKET.prepareUrl, { method: 'POST', body: job.body })
+      .then((d) => (d.needTopUp ? setTopUp(d.needTopUp) : setPrep(d)))
+      .catch((e) => setError(e.message));
+  }, [api, job.body, job.prepareUrl, me.wallet]);
+  const set = (id, v) => setState((s) => ({ ...s, [id]: v }));
+  const okCount = Object.values(state).filter((v) => v === 'done').length;
+
+  async function run() {
+    setRunning(true);
+    for (let i = 0; i < prep.batch.length; i++) {
+      const t = prep.batch[i];
+      try {
+        set(t.id, 'signing');
+        const signed = await sign(t.transaction);
+        set(t.id, 'sending');
+        await api(job.submitUrl ?? MARKET.submitUrl, { method: 'POST', body: { id: t.id, signed } });
+        set(t.id, 'done');
+      } catch (e) {
+        if (e instanceof WalletCancelled) {
+          // Stopped in the wallet: leave the rest (their holds run out in a few minutes).
+          for (const rest of prep.batch.slice(i)) set(rest.id, 'skipped');
+          break;
+        }
+        set(t.id, e.message || 'Failed');
+      }
+    }
+    setRunning(false);
+    setFinished(true);
+  }
+
+  const label = (v) => (v === 'signing' ? 'Approve in your wallet…' : v === 'sending' ? 'Sending…' : v === 'done' ? 'Done ✓' : v === 'skipped' ? 'Skipped' : v);
+  return (
+    <Modal title={job.title} onClose={() => !running && onClose(okCount > 0)}>
+      {error ? (
+        <div className="stack">
+          <p className="error">{error}</p>
+          <button type="button" className="btn ghost" onClick={() => onClose(false)}>
+            Close
+          </button>
+        </div>
+      ) : topUp ? (
+        <div className="stack">
+          <p>You need about {usd(topUp.cents / 100)} more ${symbol} for all of these.</p>
+          <div className="row">
+            <button type="button" className="btn ghost grow" onClick={() => onClose(false)}>
+              Close
+            </button>
+            <a className="btn primary grow" href="/wallet">
+              Top up in your wallet
+            </a>
+          </div>
+        </div>
+      ) : !prep ? (
+        <Loader small label="Getting the transactions ready" />
+      ) : (
+        <div className="stack">
+          <ul className="list batch-list">
+            {prep.batch.map((t, i) => (
+              <li key={t.id}>
+                <span className="small">
+                  <strong>{i + 1}.</strong> {t.summary}
+                </span>
+                {state[t.id] && <span className={`pill-s batch-state ${state[t.id] === 'done' ? 'ok' : ['signing', 'sending'].includes(state[t.id]) ? '' : 'bad'}`}>{label(state[t.id])}</span>}
+              </li>
+            ))}
+          </ul>
+          {prep.skipped?.length > 0 && <p className="note small">Left out: {prep.skipped.join(' · ')}</p>}
+          {finished ? (
+            <>
+              <p className="note">{okCount ? `${job.doneText} (${okCount} of ${prep.batch.length})` : 'Nothing went through.'}</p>
+              <button type="button" className="btn primary" onClick={() => onClose(okCount > 0)}>
+                Done
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="note small">Your wallet asks you to approve each one in turn. Each is sent as soon as you approve it.</p>
+              <div className="row">
+                <button type="button" className="btn ghost grow" disabled={running} onClick={() => onClose(false)}>
+                  Cancel
+                </button>
+                <button type="button" className="btn primary grow" disabled={running} onClick={run}>
+                  {running ? 'Working…' : `${job.actionLabel} ${prep.batch.length}`}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+/** List several NFTs at once: pick up to 10, one price for all (or each its own), then approve them in turn. */
+export function BulkListModal({ nfts, royaltyPct, onClose }) {
+  const [picked, setPicked] = useState([]);
+  const [all, setAll] = useState('');
+  const [each, setEach] = useState({});
+  const [job, setJob] = useState(null);
+  if (job) return <BatchModal job={job} onClose={onClose} />;
+  const toggle = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= 10 ? p : [...p, id]));
+  const priceOf = (id) => each[id] || all;
+  const ready = picked.length > 0 && picked.every((id) => Number(priceOf(id)) > 0);
+  return (
+    <Modal title="List several NFTs" onClose={() => onClose(false)} wide>
+      <form
+        className="stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ready) setJob(jobs.bulkList(picked.map((id) => ({ asset: id, usd: priceOf(id) }))));
+        }}
+      >
+        <p className="note small">Pick up to 10. Buyers pay in ${symbol} at the live price.{royaltyPct ? ` ${royaltyPct}% of each sale goes to the creator.` : ''}</p>
+        <div className="thumbs pick-grid">
+          {nfts.map((n) => {
+            const on = picked.includes(n.id);
+            return (
+              <div key={n.id} className="thumb-actions">
+                <button type="button" className={`thumb${on ? ' on' : ''}`} aria-pressed={on} onClick={() => toggle(n.id)}>
+                  {n.image ? <Img src={n.image} alt={n.name} loading="lazy" /> : <span className="thumb-blank">🍬</span>}
+                  <figcaption>{n.name}</figcaption>
+                </button>
+                {on && (
+                  <input className="input small-input" inputMode="decimal" value={each[n.id] ?? ''} placeholder={all ? `$${all}` : '$ price'} onChange={(e) => setEach((m) => ({ ...m, [n.id]: e.target.value.replace(/[^0-9.]/g, '') }))} aria-label={`Price for ${n.name}`} />
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <PriceField value={all} onChange={setAll} label={`Price for all ${picked.length || ''} in USD`} note="Set a different price under any NFT to override it." />
+        <div className="row">
+          <button type="button" className="btn ghost grow" onClick={() => onClose(false)}>
+            Cancel
+          </button>
+          <button type="submit" className="btn primary grow" disabled={!ready}>
+            {picked.length ? `List ${picked.length}` : 'Pick NFTs'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** New price for one of your listings: no signature needed, the NFT is already with the market. */
+function PriceEdit({ listing, onClose }) {
+  const api = useApi();
+  const [price, setPrice] = useState(String(listing.usd));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  return (
+    <Modal title={`New price for ${listing.name || 'your NFT'}`} onClose={() => onClose(false)}>
+      <form
+        className="stack"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          setError('');
+          try {
+            await api('/api/market/price', { method: 'POST', body: { listingId: listing.id, usd: price } });
+            onClose(true);
+          } catch (err) {
+            setError(err.message);
+            setBusy(false);
+          }
+        }}
+      >
+        <PriceField value={price} onChange={setPrice} label="Price in USD" note={`Paid in $${symbol} at the live price when it sells.`} />
+        {error && <p className="error">{error}</p>}
+        <div className="row">
+          <button type="button" className="btn ghost grow" onClick={() => onClose(false)}>
+            Cancel
+          </button>
+          <button type="submit" className="btn primary grow" disabled={busy || !(Number(price) > 0)}>
+            {busy ? 'Saving…' : 'Save price'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+// ── jobs ──
+export const jobs = {
+  list: (n, royaltyPct) => ({
+    title: `List ${n.name || 'your NFT'}`,
+    body: { action: 'list', asset: n.id ?? n.asset },
+    ask: { label: 'Price in USD', note: `Buyers pay this in $${symbol} at the live price.${royaltyPct ? ` ${royaltyPct}% goes to the creator as royalty.` : ''}`, cta: 'Continue' },
+    actionLabel: 'List',
+    doneText: "Listed! It's on the marketplace now.",
+  }),
+  delist: (l) => ({ title: `Cancel listing`, body: { action: 'delist', listingId: l.id }, actionLabel: 'Cancel listing', doneText: "Listing cancelled. It's back in your wallet." }),
+  buy: (l) => ({ title: `Buy ${l.name || 'this NFT'}`, body: { action: 'buy', listingId: l.id }, actionLabel: 'Buy', doneText: "Bought! It's in your wallet." }),
+  offerNft: (asset, name) => ({
+    title: `Make an offer on ${name || 'this NFT'}`,
+    body: { action: 'offer', asset },
+    ask: { label: 'Your offer in USD', note: `We lock this much $${symbol} (plus the fee) until the owner accepts, you cancel, or the offer ends.`, cta: 'Continue', offer: true },
+    actionLabel: 'Make offer',
+    doneText: 'Offer made! You can cancel it any time.',
+  }),
+  offerCollection: (c) => ({
+    title: `Offer on ${c.name}`,
+    body: { action: 'offer', collectionId: c.id },
+    ask: { label: 'Your offer per NFT in USD', note: `Any holder can accept with any NFT from ${c.name}.`, cta: 'Continue', offer: true, quantity: true },
+    actionLabel: 'Make offer',
+    doneText: 'Offer made! You can cancel it any time.',
+  }),
+  cancelOffer: (o) => ({ title: 'Cancel your offer', body: { action: 'cancel_offer', offerId: o.id }, actionLabel: 'Cancel offer', doneText: 'Offer cancelled. The tokens are back in your wallet.' }),
+  sweep: (c, o) => ({
+    title: `Sweep ${c.name}`,
+    batch: true,
+    body: { action: 'sweep', collectionId: c.id, count: o.count, maxUsd: o.maxUsd, sort: o.sort, traits: o.traits },
+    actionLabel: 'Buy',
+    doneText: 'Swept! The NFTs are in your wallet.',
+  }),
+  poolSweep: (c, o) => ({
+    title: `Sweep the ${c.name} pool`,
+    batch: true,
+    body: { action: 'sweep', collectionId: c.id, count: o.count, sort: o.sort, traits: o.traits },
+    prepareUrl: '/api/pool/prepare',
+    submitUrl: '/api/pool/submit',
+    actionLabel: 'Buy',
+    doneText: 'Swept! The NFTs are in your wallet.',
+  }),
+  mintSweep: (c, o) => ({
+    title: `Sweep the ${c.name} mint`,
+    batch: true,
+    body: { collectionId: c.id, phase: o.phase, ref: o.ref || undefined, sweep: { count: o.count, sort: o.sort, traits: o.traits } },
+    prepareUrl: '/api/mint/prepare',
+    submitUrl: '/api/mint/submit',
+    actionLabel: 'Mint',
+    doneText: "Minted! They're in your wallet.",
+  }),
+  bulkList: (items) => ({ title: `List ${items.length} NFTs`, batch: true, body: { action: 'bulk_list', items }, actionLabel: 'List', doneText: "Listed! They're on the marketplace now." }),
+  accept: (o, asset) => ({ title: 'Accept this offer', body: { action: 'accept', offerId: o.id, asset }, actionLabel: 'Accept', doneText: 'Sold! The payment is in your wallet.' }),
+  acceptPick: (o, c) => ({ title: 'Accept this offer', body: { action: 'accept', offerId: o.id }, pick: { c }, ask: null, actionLabel: 'Accept', doneText: 'Sold! The payment is in your wallet.' }),
+  poolBuy: (c, asset, name) => ({ title: `Buy ${name || 'NFT'} from the pool`, body: { collectionId: c, action: 'buy', asset }, prepareUrl: '/api/pool/prepare', submitUrl: '/api/pool/submit', actionLabel: 'Buy', doneText: "Bought! It's in your wallet." }),
+  poolSell: (c, asset, name) => ({ title: `Sell ${name || 'NFT'} to the pool`, body: { collectionId: c, action: 'sell', asset }, prepareUrl: '/api/pool/prepare', submitUrl: '/api/pool/submit', actionLabel: 'Sell', doneText: 'Sold! The payout is in your wallet.' }),
+};
+
+function OfferRow({ o, children }) {
+  return (
+    <li>
+      <span>
+        <strong>
+          {o.tokens} ${symbol}
+        </strong>{' '}
+        <span className="note small">≈ {usd(o.usdNow)}</span>
+        {o.quantity > 1 && <span className="pill-s offer-qty">{o.left} of {o.quantity} left</span>}
+        <span className="note small block">
+          by{' '}
+          <a className="mono" href={solscanAccount(o.wallet)} target="_blank" rel="noopener noreferrer">
+            {o.mine ? 'you' : short(o.wallet)}
+          </a>
+          {o.expiresAt ? ` · ${endsIn(o.expiresAt)}` : ''}
+        </span>
+      </span>
+      <span className="row gap-s">{children}</span>
+    </li>
+  );
+}
+
+/** "ends in 3d" / "ends in 5h" / "ended". */
+export function endsIn(at) {
+  const ms = new Date(at).getTime() - Date.now();
+  if (!Number.isFinite(ms)) return '';
+  if (ms <= 0) return 'ended, refund on the way';
+  const h = ms / 3_600_000;
+  if (h < 1) return `ends in ${Math.max(1, Math.round(ms / 60_000))}m`;
+  if (h < 48) return `ends in ${Math.round(h)}h`;
+  return `ends in ${Math.round(h / 24)}d`;
+}
+
+function when(at) {
+  const d = new Date(at);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+/** 30 days of marketplace volume (bars) and floor (line). */
+function MarketChart({ slug, version }) {
+  const [days, setDays] = useState(null);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/c/${encodeURIComponent(slug)}/market/history`, { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => live && !d.error && setDays(d.days))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [slug, version]);
+  if (!days) return null;
+  const hasData = days.some((d) => d.volumeUsd > 0 || d.floorUsd != null);
+  if (!hasData) return null;
+  const W = 720;
+  const H = 220;
+  const pad = { l: 8, r: 8, t: 16, b: 28 };
+  const iw = W - pad.l - pad.r;
+  const ih = H - pad.t - pad.b;
+  const maxVol = Math.max(...days.map((d) => d.volumeUsd), 1);
+  const floors = days.map((d) => d.floorUsd).filter((v) => v != null);
+  const maxFloor = Math.max(...floors, 1) * 1.15;
+  const bw = iw / days.length;
+  const x = (i) => pad.l + i * bw + bw / 2;
+  const yF = (v) => pad.t + ih - (v / maxFloor) * ih;
+  // Floor line: connect the days that have a floor.
+  let path = '';
+  days.forEach((d, i) => {
+    if (d.floorUsd == null) return;
+    path += `${path ? 'L' : 'M'}${x(i).toFixed(1)} ${yF(d.floorUsd).toFixed(1)} `;
+  });
+  const last = [...days].reverse().find((d) => d.floorUsd != null);
+  const total = days.reduce((n, d) => n + d.volumeUsd, 0);
+  return (
+    <div className="card stack market-chart">
+      <div className="row between wrap gap-s">
+        <h3 className="section-title">Floor &amp; volume</h3>
+        <span className="row gap-s note small">
+          <span className="legend vol">Volume (30d {usd(total)})</span>
+          <span className="legend floor">Floor{last ? ` (${usd(last.floorUsd)})` : ''}</span>
+        </span>
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="chart-svg" role="img" aria-label="Marketplace volume and floor over the last 30 days">
+        {days.map((d, i) => {
+          const h = (d.volumeUsd / maxVol) * ih;
+          return (
+            <rect key={d.day} x={pad.l + i * bw + bw * 0.15} y={pad.t + ih - h} width={bw * 0.7} height={Math.max(h, d.volumeUsd ? 2 : 0)} rx="3" className="bar-vol">
+              <title>{`${d.day}: ${usd(d.volumeUsd)} volume, ${d.sales} sale${d.sales === 1 ? '' : 's'}${d.floorUsd != null ? `, floor ${usd(d.floorUsd)}` : ''}`}</title>
+            </rect>
+          );
+        })}
+        {path && <path d={path} className="line-floor" fill="none" />}
+        {days.map((d, i) =>
+          d.floorUsd != null ? (
+            <circle key={`f${d.day}`} cx={x(i)} cy={yF(d.floorUsd)} r="4" className="dot-floor">
+              <title>{`${d.day}: floor ${usd(d.floorUsd)}`}</title>
+            </circle>
+          ) : null
+        )}
+        {[0, 7, 14, 21, 29].map((i) => (
+          <text key={i} x={x(i)} y={H - 8} textAnchor="middle" className="chart-label">
+            {days[i].day.slice(5)}
+          </text>
+        ))}
+      </svg>
+    </div>
+  );
+}
+
+/** Toggles one trait value in a { type: [values] } filter. */
+export function toggleTrait(p, t, v) {
+  const cur = p[t] ?? [];
+  const next = cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v];
+  const out = { ...p, [t]: next };
+  if (!next.length) delete out[t];
+  return out;
+}
+
+const traitCount = (picked) => Object.values(picked ?? {}).reduce((n, v) => n + v.length, 0);
+const valueCount = (v) => v.count ?? v.listed ?? 0;
+
+/**
+ * The trait filter dialog, laid out like the collection's Traits block: trait tabs (Background, Face,
+ * Hat…) and a card per value with how many match. Tap cards to pick them; values of one trait are
+ * "any of", different traits must all match. Applies on "Show results".
+ * `traits` is [{ trait, values: [{ value, count | listed }] }].
+ */
+export function FilterModal({ traits, picked, onApply, onClose }) {
+  const [draft, setDraft] = useState(picked ?? {});
+  const [tab, setTab] = useState(() => Math.max(0, traits.findIndex((t) => picked?.[t.trait]?.length)));
+  const n = traitCount(draft);
+  const t = traits[tab] ?? traits[0];
+  const top = Math.max(1, ...(t?.values ?? []).map(valueCount));
+  return (
+    <Modal title="Filter by traits" onClose={onClose}>
+      <div className="stack filter-dialog">
+        <div className="row wrap gap-s filter-tabs">
+          {traits.map((x, i) => {
+            const on = draft[x.trait]?.length ?? 0;
+            return (
+              <button key={x.trait} type="button" className={`preset tab ${i === tab ? 'on' : ''}`} onClick={() => setTab(i)}>
+                {x.trait}
+                {on ? <span className="tab-count">{on}</span> : null}
+              </button>
+            );
+          })}
+        </div>
+        {t && (
+          <ul className="trait-grid filter-values">
+            {[...t.values]
+              .sort((x, y) => valueCount(y) - valueCount(x))
+              .map((v) => {
+                const sel = draft[t.trait]?.includes(v.value);
+                const c = valueCount(v);
+                return (
+                  <li key={v.value}>
+                    <button type="button" aria-pressed={sel} className={`trait-pick${sel ? ' on' : ''}`} disabled={!c && !sel} onClick={() => setDraft((d) => toggleTrait(d, t.trait, v.value))}>
+                      <span className="row between gap-s">
+                        <span className="trait-value">{v.value}</span>
+                        <span className="trait-check" aria-hidden="true">
+                          {sel ? '✓' : ''}
+                        </span>
+                      </span>
+                      <span className="bar" aria-hidden="true">
+                        <span style={{ width: `${Math.max(3, Math.min(100, (c / top) * 100))}%` }} />
+                      </span>
+                      <span className="note small">
+                        {c.toLocaleString()} NFT{c === 1 ? '' : 's'}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+          </ul>
+        )}
+        <div className="row">
+          <button type="button" className="btn ghost grow" disabled={!n} onClick={() => setDraft({})}>
+            Clear all
+          </button>
+          <button
+            type="button"
+            className="btn primary grow"
+            onClick={() => {
+              onApply(draft);
+              onClose();
+            }}
+          >
+            {n ? `Show results · ${n}` : 'Show all'}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/** The "Filter" button (opens FilterModal) and the active filters as removable chips under it. */
+export function FilterButton({ traits, picked, onChange }) {
+  const [open, setOpen] = useState(false);
+  if (!traits?.length) return null;
+  const n = traitCount(picked);
+  return (
+    <>
+      <button type="button" className={`btn small-btn ${n ? 'primary' : 'ghost'}`} onClick={() => setOpen(true)} aria-haspopup="dialog">
+        <svg className="icon-filter" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+          <path d="M3 5h18l-7 8v6l-4-2v-4L3 5z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+        </svg>
+        Filter{n ? ` · ${n}` : ''}
+      </button>
+      {open && <FilterModal traits={traits} picked={picked} onApply={onChange} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+/** Active trait filters as chips (tap to remove), with Clear all. */
+export function ActiveFilters({ picked, onChange }) {
+  const list = Object.entries(picked ?? {}).flatMap(([t, vs]) => vs.map((v) => [t, v]));
+  if (!list.length) return null;
+  return (
+    <div className="row wrap gap-xs active-filters">
+      {list.map(([t, v]) => (
+        <button key={`${t}:${v}`} type="button" className="trait-chip on" onClick={() => onChange(toggleTrait(picked, t, v))} aria-label={`Remove ${t}: ${v}`}>
+          <span className="note small">{t}:</span> {v} ✕
+        </button>
+      ))}
+      <button type="button" className="link-btn small" onClick={() => onChange({})}>
+        Clear all
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The sweep dialog: buy up to 10 at once from the holders' listings (source 'listings') or from the
+ * pool ('pool'), or mint up to 10 where buyers pick ('mint'). Pick traits first, then the order and
+ * how many; it shows what would be bought and the total before anything is signed. `traits` is [{ trait, values: [{ value, listed | count }] }].
+ */
+export function SweepModal({ c, source, traits, initial, phase, refCode, onClose, onStart }) {
+  const api = useApi();
+  const pool = source === 'pool';
+  const mint = source === 'mint';
+  const noCap = pool || mint;
+  const [picked, setPicked] = useState(initial ?? {});
+  const [sort, setSort] = useState(pool ? 'new' : mint ? 'random' : 'price');
+  const [count, setCount] = useState(3);
+  const [maxUsd, setMaxUsd] = useState('');
+  const [open, setOpen] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [error, setError] = useState('');
+  const opts = { count, sort, traits: picked, ...(noCap ? {} : { maxUsd: maxUsd ? Number(maxUsd) : null }), ...(mint ? { phase } : {}) };
+  const key = JSON.stringify(opts);
+  useEffect(() => {
+    let live = true;
+    const t = setTimeout(() => {
+      api('/api/market/sweep-preview', { method: 'POST', body: { source, collectionId: c.id, ...JSON.parse(key) } })
+        .then((d) => live && (setPreview(d), setError('')))
+        .catch((e) => live && setError(e.message));
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [api, c.id, source, key]);
+  const toggle = (t, v) => setPicked((p) => toggleTrait(p, t, v));
+  const chosen = Object.values(picked).reduce((n, v) => n + v.length, 0);
+  const orders = mint
+    ? [
+        ['random', 'Random'],
+        ['rarity', 'Rarest first'],
+        ['idx', 'In order (#1, #2…)'],
+      ]
+    : pool
+      ? [
+          ['new', 'Newest in the pool'],
+          ['old', 'Oldest in the pool'],
+          ['rarity', 'Rarest first'],
+        ]
+      : [
+          ['price', 'Cheapest first'],
+          ['rarity', 'Rarest first'],
+          ['new', 'Newest listed'],
+        ];
+  return (
+    <Modal title={mint ? 'Sweep the mint' : pool ? 'Sweep the pool' : "Sweep holders' listings"} onClose={onClose}>
+      <div className="stack sweep-dialog">
+        {traits?.length > 0 && (
+          <div className="stack tight">
+            <div className="row between">
+              <span className="label">Traits</span>
+              {chosen > 0 && (
+                <button type="button" className="link-btn small" onClick={() => setPicked({})}>
+                  Any traits
+                </button>
+              )}
+            </div>
+            <div className="row wrap gap-xs">
+              {traits.map((t) => {
+                const n = picked[t.trait]?.length ?? 0;
+                return (
+                  <button key={t.trait} type="button" className={`btn small-btn ${open === t.trait || n ? 'primary' : 'ghost'}`} aria-expanded={open === t.trait} onClick={() => setOpen(open === t.trait ? null : t.trait)}>
+                    {t.trait}
+                    {n ? ` · ${n}` : ''}
+                  </button>
+                );
+              })}
+            </div>
+            {open && (
+              <div className="row wrap gap-xs trait-values">
+                {traits
+                  .find((t) => t.trait === open)
+                  ?.values.map((v) => {
+                    const on = picked[open]?.includes(v.value);
+                    const n = v.count ?? v.listed ?? 0;
+                    return (
+                      <button key={v.value} type="button" aria-pressed={on} className={`trait-chip${on ? ' on' : ''}`} disabled={!n && !on} onClick={() => toggle(open, v.value)}>
+                        {v.value} <span className="note small">{n}</span>
+                      </button>
+                    );
+                  })}
+              </div>
+            )}
+          </div>
+        )}
+        <label className="stack tight">
+          <span className="label">Which first</span>
+          <select className="input" value={sort} onChange={(e) => setSort(e.target.value)}>
+            {orders.map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className={noCap ? 'stack tight' : 'sweep-two'}>
+          <label className="stack tight">
+            <span className="label">How many</span>
+            <div className="row gap-xs">
+              <button type="button" className="btn ghost small-btn" disabled={count <= 1} onClick={() => setCount((n) => Math.max(1, n - 1))} aria-label="Fewer">
+                −
+              </button>
+              <input className="input sweep-n" inputMode="numeric" value={count} onChange={(e) => setCount(Math.min(10, Math.max(1, Number(e.target.value.replace(/[^0-9]/g, '')) || 1)))} aria-label="How many" />
+              <button type="button" className="btn ghost small-btn" disabled={count >= 10} onClick={() => setCount((n) => Math.min(10, n + 1))} aria-label="More">
+                +
+              </button>
+            </div>
+          </label>
+          {!noCap && (
+            <label className="stack tight">
+              <span className="label">Max price each (optional)</span>
+              <input className="input" inputMode="decimal" placeholder="Any price" value={maxUsd} onChange={(e) => setMaxUsd(e.target.value.replace(/[^0-9.]/g, '').slice(0, 10))} />
+            </label>
+          )}
+        </div>
+        {error ? (
+          <p className="error">{error}</p>
+        ) : preview ? (
+          <p className="note">
+            {preview.count ? (
+              <>
+                {preview.matches.toLocaleString()} match · {mint ? 'mints' : 'buys'} <strong>{preview.count}</strong> for about <strong>{usd(preview.totalUsd)}</strong> plus the fee
+                {pool || (mint && c.pricing === 'curve') ? ' (the curve price steps up with each one)' : ''}.
+              </>
+            ) : (
+              'Nothing matches those choices right now.'
+            )}
+          </p>
+        ) : (
+          <p className="note small">Checking…</p>
+        )}
+        <div className="row">
+          <button type="button" className="btn ghost grow" onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="btn primary grow"
+            disabled={!preview?.count}
+            onClick={() => onStart(mint ? jobs.mintSweep(c, { ...opts, phase: preview?.phase ?? phase, ref: refCode }) : pool ? jobs.poolSweep(c, opts) : jobs.sweep(c, opts))}
+          >
+            {preview?.count ? `${mint ? 'Mint' : 'Sweep'} ${preview.count}` : 'Sweep'}
+          </button>
+        </div>
+        <p className="note small">Your wallet asks you to approve each {mint ? 'mint' : 'buy'} in turn.</p>
+      </div>
+    </Modal>
+  );
+}
+
+/** Shows `items` a few at a time with Previous / Next (for short lists that come in one go). */
+function usePaged(items, size = 5) {
+  const [page, setPage] = useState(1);
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  const p = Math.min(page, pages);
+  return { rows: items.slice((p - 1) * size, p * size), page: p, pages, setPage };
+}
+
+function MiniPager({ page, pages, onPage }) {
+  if (pages <= 1) return null;
+  return (
+    <div className="row between mini-pager">
+      <button type="button" className="btn ghost small-btn" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+        Previous
+      </button>
+      <span className="note small">
+        {page} of {pages}
+      </span>
+      <button type="button" className="btn ghost small-btn" disabled={page >= pages} onClick={() => onPage(page + 1)}>
+        Next
+      </button>
+    </div>
+  );
+}
+
+/** One page of a collection's market data (listings filtered and sorted as asked). */
+function useCollectionMarket(c, { page = 1, limit = 1, sort = 'price', picked = {}, version, tick }) {
+  const me = useMe();
+  const [data, setData] = useState(null);
+  const traitQs = Object.entries(picked)
+    .flatMap(([t, vs]) => vs.map((v) => `&trait=${encodeURIComponent(`${t}:${v}`)}`))
+    .join('');
+  useEffect(() => {
+    if (!c.collectionAddress) return undefined;
+    let live = true;
+    fetch(`/api/c/${encodeURIComponent(c.slug)}/market?page=${page}&limit=${limit}&sort=${sort}&me=${me.wallet || ''}${traitQs}`, { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => live && !d.error && setData(d))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [c.slug, c.collectionAddress, page, limit, sort, me.wallet, traitQs, version, tick]);
+  return data;
+}
+
+/**
+ * "Listed by holders": NFTs holders listed on the marketplace, with trait filters, sorting, paging
+ * and a Sweep button. Sits under "Buy from the pool" on a collection page.
+ */
+export function HolderListings({ c, version, onTraded }) {
+  const me = useMe();
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(12);
+  const [sort, setSort] = useState('price');
+  const [picked, setPicked] = useState({});
+  const [job, setJob] = useState(null);
+  const [edit, setEdit] = useState(null);
+  const [sweep, setSweep] = useState(false);
+  const [tick, setTick] = useState(0);
+  const data = useCollectionMarket(c, { page, limit, sort, picked, version, tick });
+  const after = (changed) => {
+    setJob(null);
+    setEdit(null);
+    if (changed) {
+      setTick((t) => t + 1);
+      onTraded?.();
+    }
+  };
+  const need = (fn) => (me.authenticated ? fn() : me.login());
+  const filter = (next) => {
+    setPicked(next);
+    setPage(1);
+  };
+  if (!c.collectionAddress || !data || !data.listed) return null;
+
+  return (
+    <section className="stack" id="listings">
+      <div className="row between wrap gap-s">
+        <h3 className="section-title">Listed by holders</h3>
+        <span className="row wrap gap-s">
+          <FilterButton traits={data.traits ?? []} picked={picked} onChange={filter} />
+          <select
+            className="input sort-select"
+            value={sort}
+            onChange={(e) => {
+              setSort(e.target.value);
+              setPage(1);
+            }}
+            aria-label="Sort listings"
+          >
+            <option value="price">Price: low to high</option>
+            <option value="price-desc">Price: high to low</option>
+            {data.rarity && <option value="rarity">Rarest first</option>}
+            <option value="new">Newest</option>
+          </select>
+          {!c.suspended && (
+            <button type="button" className="btn primary small-btn" onClick={() => need(() => setSweep(true))}>
+              Sweep
+            </button>
+          )}
+        </span>
+      </div>
+      <ActiveFilters picked={picked} onChange={filter} />
+      {data.listings.length ? (
+        <div className="thumbs">
+          {data.listings.map((l) => (
+            <div key={l.id} className="thumb-actions">
+              <a className="thumb" href={`/nft/${l.asset}`}>
+                {l.image ? <Img src={l.image} alt={l.name || ''} loading="lazy" /> : <span className="thumb-blank">🍬</span>}
+                {l.rank && (
+                  <span className="rank-badge" title={`Rarity rank ${l.rank} of ${data.supply}`}>
+                    #{l.rank}
+                  </span>
+                )}
+                <figcaption>{l.name}</figcaption>
+              </a>
+              {l.mine ? (
+                <div className="owner-actions">
+                  <button type="button" className="btn ghost small-btn" disabled={l.busy} onClick={() => setEdit(l)} title="Change the price">
+                    Edit {usd(l.usd)}
+                  </button>
+                  <button type="button" className="btn ghost small-btn" disabled={l.busy} onClick={() => setJob(jobs.delist(l))}>
+                    Delist
+                  </button>
+                </div>
+              ) : (
+                <button type="button" className="btn primary small-btn" disabled={l.busy} onClick={() => need(() => setJob(jobs.buy(l)))}>
+                  {l.busy ? 'Being bought…' : `Buy ${usd(l.usd)}`}
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="note">No listings match those traits.</p>
+      )}
+      <Pager page={data.page} pages={data.pages} onPage={setPage} limit={limit} onLimit={(n) => (setLimit(n), setPage(1))} total={data.matched} />
+      {sweep && (
+        <SweepModal
+          c={c}
+          source="listings"
+          traits={data.traits ?? []}
+          initial={picked}
+          onClose={() => setSweep(false)}
+          onStart={(j) => {
+            setSweep(false);
+            setJob(j);
+          }}
+        />
+      )}
+      {job && (job.batch ? <BatchModal job={job} onClose={after} /> : <MarketModal job={job} onClose={after} />)}
+      {edit && <PriceEdit listing={edit} onClose={after} />}
+    </section>
+  );
+}
+
+/** The marketplace section of a collection page: stats, chart, collection offers and recent sales. */
+export function CollectionMarket({ c, version, onTraded }) {
+  const me = useMe();
+  const [job, setJob] = useState(null);
+  const [tick, setTick] = useState(0);
+  const data = useCollectionMarket(c, { version, tick });
+  const offers = usePaged(data?.offers ?? []);
+  const sales = usePaged(data?.recent ?? []);
+  const after = (changed) => {
+    setJob(null);
+    if (changed) {
+      setTick((t) => t + 1);
+      onTraded?.();
+    }
+  };
+  const need = (fn) => (me.authenticated ? fn() : me.login());
+  if (!c.collectionAddress) return null;
+  if (!data) return <Loader small label="Loading the marketplace" />;
+
+  return (
+    <section className="stack market" id="market">
+      <div className="row between wrap gap-s">
+        <h3 className="section-title">Marketplace</h3>
+        {!(me.wallet && me.wallet === c.creator) && !c.suspended && (
+          <button type="button" className="btn ghost small-btn" onClick={() => need(() => setJob(jobs.offerCollection(c)))}>
+            Make a collection offer
+          </button>
+        )}
+      </div>
+      <div className="market-stats">
+        <div className="pool-stat">
+          <span className="note small block">Floor</span>
+          <span className="big">{data.floorUsd != null ? usd(data.floorUsd) : '—'}</span>
+          {data.floorSource && data.floorSource !== 'listings' && <span className="note small block">{data.floorSource === 'pool' ? 'from the pool' : 'mint price'}</span>}
+        </div>
+        <div className="pool-stat">
+          <span className="note small block">Top offer</span>
+          <span className="big">{data.topOfferUsd != null ? usd(data.topOfferUsd) : '—'}</span>
+        </div>
+        <div className="pool-stat">
+          <span className="note small block">Listed</span>
+          <span className="big">{data.listed.toLocaleString()}</span>
+        </div>
+        <div className="pool-stat">
+          <span className="note small block">Volume</span>
+          <span className="big">{usd(data.volumeUsd)}</span>
+        </div>
+      </div>
+      {data.royaltyPct ? <p className="note small">{data.royaltyPct}% of every sale goes to the creator.</p> : null}
+
+      <MarketChart slug={c.slug} version={`${version}-${tick}`} />
+
+      {!data.listed && <p className="note">Nothing listed yet. Holders can list from their NFTs above or from the NFT&apos;s page.</p>}
+
+      {data.offers.length > 0 && (
+        <div className="card stack">
+          <h3 className="section-title">Collection offers</h3>
+          <p className="note small">For any NFT in this collection. Holders can accept with any one they own.</p>
+          <ul className="list">
+            {offers.rows.map((o) => (
+              <OfferRow key={o.id} o={o}>
+                {o.mine ? (
+                  <button type="button" className="btn ghost small-btn" disabled={o.busy} onClick={() => setJob(jobs.cancelOffer(o))}>
+                    Cancel
+                  </button>
+                ) : (
+                  <button type="button" className="btn primary small-btn" disabled={o.busy} onClick={() => need(() => setJob(jobs.acceptPick(o, c)))}>
+                    {o.busy ? 'Busy…' : 'Accept'}
+                  </button>
+                )}
+              </OfferRow>
+            ))}
+          </ul>
+          <MiniPager page={offers.page} pages={offers.pages} onPage={offers.setPage} />
+        </div>
+      )}
+
+      {data.recent.length > 0 && (
+        <div className="card stack">
+          <h3 className="section-title">Recent sales</h3>
+          <ul className="list">
+            {sales.rows.map((s) => (
+              <li key={s.signature}>
+                <a href={`/nft/${s.asset}`} className="row gap-s">
+                  {s.image && <Img className="mini" src={s.image} alt="" />}
+                  <span>{s.name || short(s.asset)}</span>
+                </a>
+                <span className="note small">
+                  <a href={solscanTx(s.signature)} target="_blank" rel="noopener noreferrer">
+                    {usd(s.usd)}
+                  </a>{' '}
+                  · {when(s.at)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <MiniPager page={sales.page} pages={sales.pages} onPage={sales.setPage} />
+        </div>
+      )}
+      {job && (job.batch ? <BatchModal job={job} onClose={after} /> : <MarketModal job={job} onClose={after} />)}
+    </section>
+  );
+}
+
+/** Buy / list / offer / accept on an NFT's own page. `m` is the NFT's market data, `name` its name. */
+export function NftMarket({ address, name, m, onChanged }) {
+  const me = useMe();
+  const [job, setJob] = useState(null);
+  const [edit, setEdit] = useState(null);
+  if (!m || !m.tradable) return null;
+  const after = (changed) => {
+    setJob(null);
+    setEdit(null);
+    if (changed) onChanged();
+  };
+  const need = (fn) => (me.authenticated ? fn() : me.login());
+  const owner = m.mine;
+  return (
+    <div className="card stack nft-market">
+      {m.poolSale ? (
+        <div className="row between wrap gap-s pool-sale">
+          <span>
+            <span className="note small block">For sale in the pool</span>
+            <span className="big-num">{usd(m.poolSale.usd)}</span>
+            <span className="note small block">The curve price now, paid in ${symbol}, plus the fee</span>
+          </span>
+          <button type="button" className="btn primary" disabled={m.poolSale.busy} onClick={() => need(() => setJob(jobs.poolBuy(m.collectionId, address, name)))}>
+            {m.poolSale.busy ? 'Being bought…' : 'Buy from the pool'}
+          </button>
+        </div>
+      ) : m.listing ? (
+        <div className="row between wrap gap-s">
+          <span>
+            <span className="note small block">Listed for</span>
+            <span className="big-num">{usd(m.listing.usd)}</span>
+            <span className="note small block">Paid in ${symbol} at the live price, plus the fee</span>
+          </span>
+          {owner ? (
+            <span className="row gap-s">
+              <button type="button" className="btn ghost" onClick={() => setEdit({ id: m.listing.id, usd: m.listing.usd, name })}>
+                Change price
+              </button>
+              <button type="button" className="btn ghost" disabled={m.listing.busy} onClick={() => setJob(jobs.delist(m.listing))}>
+                Cancel listing
+              </button>
+            </span>
+          ) : (
+            <button type="button" className="btn primary" disabled={m.listing.busy} onClick={() => need(() => setJob(jobs.buy({ ...m.listing, name })))}>
+              {m.listing.busy ? 'Being bought…' : 'Buy now'}
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="row between wrap gap-s">
+          <span className="note">{owner ? 'Not listed.' : 'Not for sale right now. You can still make an offer.'}</span>
+          {owner && (
+            <span className="row gap-s">
+              {m.pool?.sellNetUsd ? (
+                <button type="button" className="btn ghost" onClick={() => setJob(jobs.poolSell(m.collectionId, address, name))}>
+                  Sell to pool {usd(m.pool.sellNetUsd)}
+                </button>
+              ) : null}
+              <button type="button" className="btn primary" onClick={() => setJob(jobs.list({ id: address, name }, m.royaltyPct))}>
+                List for sale
+              </button>
+            </span>
+          )}
+        </div>
+      )}
+      {!owner && !m.poolSale && (
+        <button type="button" className="btn ghost" onClick={() => need(() => setJob(jobs.offerNft(address, name)))}>
+          Make an offer
+        </button>
+      )}
+      {m.rarity && (
+        <p className="row gap-s">
+          <span className="rank-badge inline">#{m.rarity.rank}</span>
+          <span className="note small">Rarity rank {m.rarity.rank.toLocaleString()} of {m.rarity.of.toLocaleString()} (1 is the rarest)</span>
+        </p>
+      )}
+      {m.royaltyPct > 0 && <p className="note small">{m.royaltyPct}% of every sale goes to the creator.</p>}
+
+      {m.offers.length > 0 && (
+        <div className="stack tight">
+          <h3 className="label">Offers on this NFT</h3>
+          <ul className="list">
+            {m.offers.map((o) => (
+              <OfferRow key={o.id} o={o}>
+                {o.mine ? (
+                  <button type="button" className="btn ghost small-btn" disabled={o.busy} onClick={() => setJob(jobs.cancelOffer(o))}>
+                    Cancel
+                  </button>
+                ) : owner ? (
+                  <button type="button" className="btn primary small-btn" disabled={o.busy} onClick={() => setJob(jobs.accept(o, address))}>
+                    Accept
+                  </button>
+                ) : null}
+              </OfferRow>
+            ))}
+          </ul>
+        </div>
+      )}
+      {m.collectionOffers.length > 0 && (
+        <div className="stack tight">
+          <h3 className="label">Best collection offers</h3>
+          <ul className="list">
+            {m.collectionOffers.map((o) => (
+              <OfferRow key={o.id} o={o}>
+                {owner && !o.mine ? (
+                  <button type="button" className="btn primary small-btn" disabled={o.busy} onClick={() => setJob(jobs.accept(o, address))}>
+                    Accept
+                  </button>
+                ) : null}
+              </OfferRow>
+            ))}
+          </ul>
+        </div>
+      )}
+      {m.sales.length > 0 && (
+        <div className="stack tight">
+          <h3 className="label">Sales</h3>
+          <ul className="list">
+            {m.sales.map((s) => (
+              <li key={s.signature}>
+                <span className="note small">
+                  {short(s.seller)} → {short(s.buyer)}
+                </span>
+                <span className="note small">
+                  <a href={solscanTx(s.signature)} target="_blank" rel="noopener noreferrer">
+                    {usd(s.usd)}
+                  </a>{' '}
+                  · {when(s.at)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {job && <MarketModal job={job} onClose={after} />}
+      {edit && <PriceEdit listing={edit} onClose={after} />}
+    </div>
+  );
+}
+
+/** Wallet page: your active listings and offers. */
+export function MyMarket() {
+  const me = useMe();
+  const api = useApi();
+  const [data, setData] = useState(null);
+  const [job, setJob] = useState(null);
+  const [edit, setEdit] = useState(null);
+  const [error, setError] = useState('');
+  const load = useCallback(() => {
+    api('/api/market/mine')
+      .then(setData)
+      .catch((e) => setError(e.message));
+  }, [api]);
+  useEffect(() => {
+    if (me.authenticated && me.wallet) load();
+  }, [load, me.authenticated, me.wallet]);
+  if (!me.authenticated) return null;
+  if (error) return <p className="error">{error}</p>;
+  const received = data?.received ?? [];
+  if (!data || (!data.listings.length && !data.offers.length && !received.length)) return null;
+  const after = (changed) => {
+    setJob(null);
+    setEdit(null);
+    if (changed) load();
+  };
+  return (
+    <section className="card stack my-market fit-card">
+      {received.length > 0 && (
+        <>
+          <h2 className="section-title">Offers for you ({received.length})</h2>
+          <p className="note small">Offers on NFTs you hold, and collection offers you can fill with any NFT you hold from that collection.</p>
+          <ul className="list">
+            {received.map((o) => (
+              <li key={o.id}>
+                <span>
+                  <strong>
+                    {o.tokens} ${symbol}
+                  </strong>{' '}
+                  <span className="note small">≈ {usd(o.usdNow)}</span>
+                  <span className="note small block">
+                    {o.asset ? (
+                      <a href={`/nft/${o.asset}`}>For {o.nftName || short(o.asset)}</a>
+                    ) : (
+                      <a href={`/c/${o.slug}`}>
+                        Any {o.collectionName}
+                        {o.left > 1 ? ` · wants ${o.left}` : ''}
+                      </a>
+                    )}
+                    {o.expiresAt ? ` · ${endsIn(o.expiresAt)}` : ''}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  className="btn primary small-btn"
+                  disabled={o.busy}
+                  onClick={() => setJob(o.asset ? jobs.accept(o, o.asset) : jobs.acceptPick(o, { collectionAddress: o.collectionAddress, slug: o.slug }))}
+                >
+                  {o.busy ? 'Busy…' : 'Accept'}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {data.listings.length > 0 && (
+        <>
+          <h2 className="section-title">Your listings ({data.listings.length})</h2>
+          <div className="thumbs fill">
+            {data.listings.map((l) => (
+              <div key={l.id} className="thumb-actions">
+                <a className="thumb" href={`/nft/${l.asset}`} title={l.collectionName}>
+                  {l.image ? <Img src={l.image} alt={l.name || ''} loading="lazy" /> : <span className="thumb-blank">🍬</span>}
+                  <figcaption>{l.name}</figcaption>
+                </a>
+                <div className="row gap-xs">
+                  <button type="button" className="btn ghost small-btn grow" onClick={() => setEdit(l)}>
+                    {usd(l.usd)}
+                  </button>
+                  <button type="button" className="btn ghost small-btn" disabled={l.busy} onClick={() => setJob(jobs.delist(l))} title="Cancel listing" aria-label="Cancel listing">
+                    ✕
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      {data.offers.length > 0 && (
+        <>
+          <h2 className="section-title">Your offers ({data.offers.length})</h2>
+          <ul className="list">
+            {data.offers.map((o) => (
+              <li key={o.id}>
+                <span>
+                  <strong>
+                    {o.tokens} ${symbol}
+                  </strong>{' '}
+                  <span className="note small">≈ {usd(o.usdNow)}</span>
+                  <span className="note small block">
+                    {o.asset ? (
+                      <a href={`/nft/${o.asset}`}>{o.nftName || short(o.asset)}</a>
+                    ) : (
+                      <a href={`/c/${o.slug}`}>{o.quantity > 1 ? `${o.left} of ${o.quantity} from` : 'Any'} {o.collectionName}</a>
+                    )}
+                    {o.expiresAt ? ` · ${endsIn(o.expiresAt)}` : ''}
+                  </span>
+                </span>
+                <button type="button" className="btn ghost small-btn" disabled={o.busy} onClick={() => setJob(jobs.cancelOffer(o))}>
+                  Cancel
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {job && <MarketModal job={job} onClose={after} />}
+      {edit && <PriceEdit listing={edit} onClose={after} />}
+    </section>
+  );
+}
