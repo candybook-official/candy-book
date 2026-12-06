@@ -2188,10 +2188,8 @@ a.thumb {
 }
 
 .icon-pop {
-  position: absolute;
-  z-index: 30;
-  top: calc(100% + 8px);
-  left: 0;
+  position: fixed; /* placed by IconPicker, on top of everything */
+  z-index: 200;
   width: min(296px, calc(100vw - 48px));
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));

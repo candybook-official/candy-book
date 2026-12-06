@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { MAX_LINKS } from '../lib/collection-rules.mjs';
 import { BRAND_ICONS, brandFor } from '../lib/brand-icons.mjs';
 import BrandIcon from './BrandIcon';
@@ -11,12 +12,19 @@ import BrandIcon from './BrandIcon';
  * `err(key)` returns the message for links.i.label / links.i.url.
  */
 
+/*
+ * The icon list opens on top of the page (rendered into <body>, fixed to the screen), so the card it
+ * sits in can't clip it: the dashboard lays its cards out in CSS columns, which cut off anything that
+ * sticks out of a card. It opens below the button, or above when there's no room below.
+ */
 function IconPicker({ value, onPick }) {
   const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState(null);
   const box = useRef(null);
+  const pop = useRef(null);
   useEffect(() => {
     if (!open) return undefined;
-    const close = (e) => box.current && !box.current.contains(e.target) && setOpen(false);
+    const close = (e) => box.current && !box.current.contains(e.target) && !pop.current?.contains(e.target) && setOpen(false);
     const esc = (e) => e.key === 'Escape' && setOpen(false);
     document.addEventListener('pointerdown', close);
     document.addEventListener('keydown', esc);
@@ -25,41 +33,63 @@ function IconPicker({ value, onPick }) {
       document.removeEventListener('keydown', esc);
     };
   }, [open]);
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    const place = () => {
+      const btn = box.current?.getBoundingClientRect();
+      if (!btn) return;
+      const h = pop.current?.offsetHeight ?? 0;
+      const w = pop.current?.offsetWidth ?? 296;
+      const below = btn.bottom + 8;
+      const top = below + h > window.innerHeight - 8 && btn.top - 8 - h > 8 ? btn.top - 8 - h : below;
+      const left = Math.max(8, Math.min(btn.left, window.innerWidth - w - 8));
+      setPos({ top, left });
+    };
+    place();
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => {
+      window.removeEventListener('scroll', place, true);
+      window.removeEventListener('resize', place);
+    };
+  }, [open]);
   return (
     <div className="icon-picker" ref={box}>
       <button type="button" className={`icon-pick-btn${value ? ' on' : ''}`} onClick={() => setOpen((o) => !o)} aria-haspopup="true" aria-expanded={open} title={value ? 'Change icon' : 'Pick an icon'}>
         {value ? <BrandIcon id={value} size={18} /> : <span className="icon-pick-none">Aa</span>}
       </button>
-      {open && (
-        <div className="icon-pop" role="menu">
-          <button
-            type="button"
-            className={`icon-opt text${!value ? ' on' : ''}`}
-            onClick={() => {
-              onPick(null);
-              setOpen(false);
-            }}
-            title="No icon (show the title)"
-          >
-            Aa
-          </button>
-          {BRAND_ICONS.map((b) => (
+      {open &&
+        createPortal(
+          <div ref={pop} className="icon-pop" role="menu" style={pos ? { top: pos.top, left: pos.left } : { visibility: 'hidden', top: 0, left: 0 }}>
             <button
-              key={b.id}
               type="button"
-              className={`icon-opt${value === b.id ? ' on' : ''}`}
+              className={`icon-opt text${!value ? ' on' : ''}`}
               onClick={() => {
-                onPick(b.id);
+                onPick(null);
                 setOpen(false);
               }}
-              title={b.title}
-              aria-label={b.title}
+              title="No icon (show the title)"
             >
-              <BrandIcon id={b.id} size={18} />
+              Aa
             </button>
-          ))}
-        </div>
-      )}
+            {BRAND_ICONS.map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                className={`icon-opt${value === b.id ? ' on' : ''}`}
+                onClick={() => {
+                  onPick(b.id);
+                  setOpen(false);
+                }}
+                title={b.title}
+                aria-label={b.title}
+              >
+                <BrandIcon id={b.id} size={18} />
+              </button>
+            ))}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
