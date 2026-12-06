@@ -2,8 +2,12 @@
 // Candy Machine deploys, closing mints and refunds).
 export async function register() {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
-  if (!process.env.NEXT_PUBLIC_TOKEN_CA || !process.env.DB_NAME) return;
+  const env = process.env;
+  if (!(env['TOKEN_CA'] || env['NEXT_PUBLIC_TOKEN_CA']) || !env.DB_NAME) return;
   if (process.env.LAUNCH_WORKER === 'off') return;
   const { startLaunchWorker } = await import('./lib/launch-worker');
   startLaunchWorker();
+  // Watches the token's market cap and spots graduation (pump.fun → PumpSwap); admins can stop it.
+  const { ensureTokenMonitor } = await import('./lib/token-market');
+  ensureTokenMonitor();
 }

@@ -53,4 +53,4 @@ if (test) {
   console.log(`Minted 10,000,000 to ${owner.toBase58()}`);
 }
 
-console.log(`\nAdd to .env.local:\nNEXT_PUBLIC_TOKEN_CA=${mint.toBase58()}`);
+console.log(`\nAdd to .env.local:\nTOKEN_CA=${mint.toBase58()}`);

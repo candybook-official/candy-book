@@ -1,7 +1,8 @@
 import Mark from './Mark';
+import { runtime, runtimeSymbol } from './runtime';
 
-// Site footer: the main menu, legal pages and social links (set NEXT_PUBLIC_X_URL / NEXT_PUBLIC_DISCORD_URL /
-// NEXT_PUBLIC_TELEGRAM_URL; an empty one hides its icon).
+// Site footer: the main menu, legal pages and social links (X_URL / DISCORD_URL / TELEGRAM_URL, set in
+// .env.local or from /admin > Environment; an empty one hides its icon).
 
 const MENU = [
   { href: '/', label: 'Explore' },
@@ -43,11 +44,11 @@ function TelegramIcon() {
 }
 
 export default function SiteFooter() {
-  const x = process.env.NEXT_PUBLIC_X_URL;
-  const discord = process.env.NEXT_PUBLIC_DISCORD_URL;
-  const telegram = process.env.NEXT_PUBLIC_TELEGRAM_URL;
+  const x = runtime.xUrl;
+  const discord = runtime.discordUrl;
+  const telegram = runtime.telegramUrl;
   const year = new Date().getFullYear();
-  const symbol = process.env.NEXT_PUBLIC_TOKEN_SYMBOL || 'CANDYBOOK';
+  const symbol = runtimeSymbol;
   return (
     <footer className="site-footer">
       <div className="footer-candy" aria-hidden="true" />

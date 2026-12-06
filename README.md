@@ -143,7 +143,7 @@ instrumentation.js  starts the background worker (launches, refunds, trade settl
    npm run devnet-token -- <your-wallet-address>
    ```
 
-   Put the printed address in `NEXT_PUBLIC_TOKEN_CA`.
+   Put the printed address in `TOKEN_CA`.
 
 4. **Run it**
 

@@ -4,6 +4,9 @@ out
 .env
 .env.local
 .env*.local
+# backups the admin panel keeps when it edits .env.local (they hold secrets too)
+.env*.bak-*
+.env*.tmp-*
 npm-debug.log*
 .DS_Store
 

@@ -34,7 +34,7 @@ Change these from their devnet values:
 ```
 NEXT_PUBLIC_SITE_URL=https://your-domain
 NEXT_PUBLIC_SOLANA_CLUSTER=mainnet
-NEXT_PUBLIC_TOKEN_CA=<mainnet $CANDYBOOK CA>
+TOKEN_CA=<mainnet $CANDYBOOK CA>
 SOLANA_RPC_URL=https://mainnet.helius-rpc.com/?api-key=...
 DAS_RPC_URL=                       # empty = use SOLANA_RPC_URL (fine for Helius)
 PRICE_MODE=live

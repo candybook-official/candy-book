@@ -1,11 +1,12 @@
 import Mark from './Mark';
 import ThemeToggle from './ThemeToggle';
 import TokenBox from './TokenBox';
+import { runtime } from './runtime';
 import Decor from './Decor';
 
 // The same page as candy-book-coming-soon. Shown on every route until the contract address is set.
 export default function ComingSoon() {
-  const xUrl = process.env.NEXT_PUBLIC_X_URL || 'https://x.com/candybookdotfun';
+  const xUrl = runtime.xUrl || 'https://x.com/candybookdotfun';
   const year = new Date().getFullYear();
 
   return (

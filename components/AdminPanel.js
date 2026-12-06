@@ -7,13 +7,15 @@ import Loader from './Loader';
 import Img from './Img';
 import VerifiedIcon from './VerifiedIcon';
 
-// Admin panel: overview + server wallets, site mode (coming soon / live), collections (feature / verify / suspend), launches that need a
+// Admin panel: overview + server wallets, site mode (coming soon / live), environment (token address,
+// links, graduation monitor and an .env checklist), collections (feature / verify / suspend), launches that need a
 // look (retry), the transaction log, admin history and fee settings. The server checks admin rights on
 // every call; this page only hides itself from everyone else.
 
 const TABS = [
   ['overview', 'Overview'],
   ['site', 'Site'],
+  ['env', 'Environment'],
   ['collections', 'Collections'],
   ['launches', 'Launches'],
   ['logs', 'Logs'],
@@ -660,7 +662,7 @@ function SiteMode() {
         </p>
         {data.forced ? (
           <p className="note warn-text">
-            NEXT_PUBLIC_TOKEN_CA isn&apos;t set, so the site stays in coming-soon mode whatever you pick here. Set it in .env.local, then rebuild and restart.
+            No token address is set, so the site stays in coming-soon mode whatever you pick here. Set it in the Environment tab.
           </p>
         ) : (
           <div className="row wrap gap-s">
@@ -715,6 +717,354 @@ function SiteMode() {
           </div>
         </Modal>
       )}
+    </div>
+  );
+}
+
+
+// ── Environment: what's set in .env.local, the token address, links and the graduation monitor ──
+
+const STATUS_LABEL = { ok: 'Set', warn: 'Check', missing: 'Missing', off: 'Off' };
+const ROUTE_LABEL = {
+  curve: 'pump.fun bonding curve',
+  amm: 'PumpSwap pool',
+  jupiter: 'Jupiter (graduated)',
+  migrating: 'Curve complete, no market answering yet',
+  unknown: 'Not checked yet',
+};
+const compactUsd = (n) => (n == null ? '—' : `$${Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 }).format(n)}`);
+
+/** Polls /api/health until a new server process answers (and, if given, with the new token address). */
+function waitForRestart(startedAt, mint) {
+  return new Promise((resolve) => {
+    const since = Date.now();
+    const tick = async () => {
+      try {
+        const j = await (await fetch('/api/health', { cache: 'no-store' })).json();
+        if (j.startedAt && j.startedAt !== startedAt && (!mint || j.mint === mint)) return resolve(true);
+      } catch {
+        // down while restarting: expected
+      }
+      if (Date.now() - since > 120_000) return resolve(false);
+      setTimeout(tick, 2000);
+    };
+    setTimeout(tick, 2500);
+  });
+}
+
+function EnvRow({ r }) {
+  return (
+    <div className="env-row">
+      <span className={`env-dot ${r.status}`} aria-hidden="true" />
+      <span className="env-main">
+        <span className="env-label">{r.label}</span>
+        <span className="env-value" title={r.value}>
+          {r.value}
+        </span>
+        {r.hint && <span className="note small block">{r.hint}</span>}
+      </span>
+      <span className={`env-chip ${r.status}`}>{STATUS_LABEL[r.status]}</span>
+    </div>
+  );
+}
+
+function RestartNote({ phase }) {
+  if (!phase) return null;
+  return (
+    <p className={`note env-phase ${phase.kind}`} role="status">
+      {phase.kind === 'restarting' && <Loader small label="" />} {phase.text}
+      {phase.kind === 'done' && (
+        <>
+          {' '}
+          <button type="button" className="link-btn" onClick={() => window.location.reload()}>
+            Reload
+          </button>
+        </>
+      )}
+    </p>
+  );
+}
+
+function TokenCard({ data, onDone }) {
+  const api = useApi();
+  const [address, setAddress] = useState('');
+  const [ticker, setTicker] = useState(data.current.symbol || 'CANDYBOOK');
+  const [check, setCheck] = useState(null);
+  const [checking, setChecking] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [phase, setPhase] = useState(null);
+  const busy = phase?.kind === 'saving' || phase?.kind === 'restarting';
+  const valid = check?.ok && check.mint === address.trim();
+  async function runCheck() {
+    setChecking(true);
+    try {
+      setCheck(await api('/api/admin/env', { method: 'POST', body: { action: 'check_mint', address } }));
+    } catch (e) {
+      setCheck({ ok: false, error: e.message });
+    } finally {
+      setChecking(false);
+    }
+  }
+  async function save() {
+    setPhase({ kind: 'saving', text: 'Saving…' });
+    try {
+      const r = await api('/api/admin/env', { method: 'POST', body: { action: 'save_token', address, symbol: ticker } });
+      setConfirm(false);
+      if (!r.restarting) return setPhase({ kind: 'warn', text: r.message });
+      setPhase({ kind: 'restarting', text: "Restarting the site… this updates when it's back." });
+      const back = await waitForRestart(data.startedAt, r.mint);
+      setPhase(back ? { kind: 'done', text: 'Done. The site now uses the new token.' } : { kind: 'warn', text: "The site hasn't come back with the new address yet. Check: pm2 logs candybook" });
+      if (back) onDone();
+    } catch (e) {
+      setConfirm(false);
+      setPhase({ kind: 'error', text: e.message });
+    }
+  }
+  return (
+    <div className="card stack">
+      <h3 className="section-title">Token contract address</h3>
+      <div className="env-current">
+        <span className="note small block">In use now</span>
+        <span className="mono wrap-text">{data.current.tokenCa || 'not set'}</span>
+      </div>
+      <label className="field">
+        <span className="label">New contract address</span>
+        <span className="row gap-s">
+          <input
+            className="input mono grow"
+            placeholder="Token mint address"
+            value={address}
+            spellCheck={false}
+            autoComplete="off"
+            onChange={(e) => {
+              setAddress(e.target.value);
+              setCheck(null);
+            }}
+          />
+          <button type="button" className="btn ghost" disabled={!address.trim() || checking || busy} onClick={runCheck}>
+            {checking ? 'Checking…' : 'Check'}
+          </button>
+        </span>
+      </label>
+      {check && <p className={check.ok ? 'note env-ok' : 'error'}>{check.ok ? `Token mint found · ${check.program} · ${check.decimals} decimals` : check.error}</p>}
+      <label className="field">
+        <span className="label">Ticker shown on the site</span>
+        <input className="input env-ticker" maxLength={16} value={ticker} onChange={(e) => setTicker(e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase())} />
+      </label>
+      <button type="button" className="btn primary" disabled={!valid || !ticker || busy} onClick={() => setConfirm(true)}>
+        Save &amp; restart site
+      </button>
+      <p className="note small">Writes TOKEN_CA and TOKEN_SYMBOL to .env.local (a backup copy is kept) and restarts the app with pm2. No rebuild needed. The site is offline for a few seconds.</p>
+      <RestartNote phase={phase} />
+      {confirm && (
+        <Modal title="Switch the token?" onClose={() => !busy && setConfirm(false)}>
+          <div className="stack">
+            <p className="note">New payments, prices and the home page will use:</p>
+            <p className="mono wrap-text env-current">{address.trim()}</p>
+            <p className="note">Payments already made aren&apos;t affected. The site restarts (a few seconds offline).</p>
+            <div className="row">
+              <button type="button" className="btn ghost grow" disabled={busy} onClick={() => setConfirm(false)}>
+                Cancel
+              </button>
+              <button type="button" className="btn primary grow" disabled={busy} onClick={save}>
+                {busy ? 'Saving…' : 'Switch & restart'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function MarketCard({ data, setData }) {
+  const api = useApi();
+  const m = data.market;
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const [diag, setDiag] = useState(null);
+  async function send(body, key) {
+    setBusy(key);
+    setError('');
+    try {
+      const r = await api('/api/admin/env', { method: 'POST', body });
+      if (r.diag) setDiag(r.diag);
+      setData(r);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy('');
+    }
+  }
+  if (!data.current.tokenCa) {
+    return (
+      <div className="card stack">
+        <h3 className="section-title">Market and graduation</h3>
+        <p className="note">Set the token address first.</p>
+      </div>
+    );
+  }
+  if (m?.error) return <p className="error">{m.error}</p>;
+  const mon = m.monitor;
+  const monitorText = !mon.enabled
+    ? data.cluster !== 'mainnet'
+      ? 'off on devnet (no real market)'
+      : 'off: needs SOLANA_TRACKER_API_KEY'
+    : mon.paused
+      ? `stopped${mon.pausedAt ? ` since ${when(mon.pausedAt)}` : ''}`
+      : m.graduated
+        ? 'finished: the token graduated'
+        : mon.lastError
+          ? `error: ${mon.lastError}`
+          : mon.running
+            ? `checking every ${mon.nextCheckSec ?? '…'}s`
+            : 'starting';
+  return (
+    <div className="card stack">
+      <h3 className="section-title">Market and graduation</h3>
+      <div className="env-list">
+        <EnvRow r={{ label: 'Buy / sell route', status: ['curve', 'amm', 'jupiter'].includes(m.route) ? 'ok' : 'warn', value: `${ROUTE_LABEL[m.route] ?? m.route}${m.override !== 'auto' ? ' · set by hand' : ''}${m.route === 'amm' && m.pool ? ` · ${short(m.pool.address)}` : ''}` }} />
+        <EnvRow r={{ label: 'Graduated', status: m.graduated ? 'ok' : 'off', value: m.graduated ? `yes${m.graduatedAt ? ` · ${when(m.graduatedAt)}` : ''}` : 'not yet (still on pump.fun)' }} />
+        <EnvRow r={{ label: 'Price · market cap', status: m.priceUsd ? 'ok' : 'off', value: m.priceUsd ? `$${Number(m.priceUsd).toPrecision(4)} · ${compactUsd(m.mcapUsd)} · ${when(m.fetchedAt)}` : 'no reading yet' }} />
+      </div>
+
+      <div className="env-monitor">
+        <span className="env-main">
+          <span className="env-label">Graduation monitor (Solana Tracker)</span>
+          <span className="note small block">{monitorText}</span>
+          <span className="note small block">
+            Checks the market cap every 2 min, every 30s from {compactUsd(mon.watchMcapUsd)} and every 5s from {compactUsd(mon.closeMcapUsd)}, then confirms on-chain. Stops by itself once the token graduates.
+          </span>
+        </span>
+        <button
+          type="button"
+          className={`btn small-btn ${mon.paused ? 'primary' : 'ghost'}`}
+          disabled={!mon.enabled || !!busy || m.graduated}
+          onClick={() => send({ action: 'monitor', on: mon.paused }, 'monitor')}
+        >
+          {busy === 'monitor' ? '…' : mon.paused ? '▶ Start' : '■ Stop'}
+        </button>
+      </div>
+
+      <div className="stack tight">
+        <span className="label">Where buys and sells go</span>
+        <div className="row wrap gap-s" role="radiogroup" aria-label="Trade route">
+          {[
+            ['auto', 'Auto (detect)'],
+            ['curve', 'pump.fun'],
+            ['amm', 'PumpSwap'],
+          ].map(([v, label]) => (
+            <button key={v} type="button" role="radio" aria-checked={m.override === v} className={`preset tab ${m.override === v ? 'on' : ''}`} disabled={!!busy} onClick={() => m.override !== v && send({ action: 'route', value: v }, 'route')}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <span className="note small">Auto follows graduation by itself. Pick pump.fun or PumpSwap only to force it; the choice is checked on-chain first.</span>
+      </div>
+
+      <button type="button" className="btn ghost" disabled={!!busy} onClick={() => send({ action: 'recheck' }, 'recheck')}>
+        {busy === 'recheck' ? 'Checking…' : 'Re-check market now'}
+      </button>
+      {diag && (
+        <div className="env-diag mono">
+          <strong>Route: {diag.route}</strong>
+          {diag.lines.map((l) => (
+            <span key={l} className="block wrap-text">
+              {l}
+            </span>
+          ))}
+        </div>
+      )}
+      {error && <p className="error">{error}</p>}
+    </div>
+  );
+}
+
+function LinksCard({ data, onDone }) {
+  const api = useApi();
+  const [v, setV] = useState({ xUrl: data.current.xUrl || '', discordUrl: data.current.discordUrl || '', telegramUrl: data.current.telegramUrl || '' });
+  const [phase, setPhase] = useState(null);
+  const busy = phase?.kind === 'saving' || phase?.kind === 'restarting';
+  const changed = v.xUrl !== (data.current.xUrl || '') || v.discordUrl !== (data.current.discordUrl || '') || v.telegramUrl !== (data.current.telegramUrl || '');
+  async function save(e) {
+    e.preventDefault();
+    setPhase({ kind: 'saving', text: 'Saving…' });
+    try {
+      const r = await api('/api/admin/env', { method: 'POST', body: { action: 'save_links', ...v } });
+      if (!r.restarting) return setPhase({ kind: 'warn', text: r.message });
+      setPhase({ kind: 'restarting', text: 'Restarting the site…' });
+      const back = await waitForRestart(data.startedAt);
+      setPhase(back ? { kind: 'done', text: 'Done. The new links are live.' } : { kind: 'warn', text: "The site hasn't come back yet. Check: pm2 logs candybook" });
+      if (back) onDone();
+    } catch (err) {
+      setPhase({ kind: 'error', text: err.message });
+    }
+  }
+  return (
+    <form className="card stack" onSubmit={save}>
+      <h3 className="section-title">Social links</h3>
+      {[
+        ['xUrl', 'X', 'https://x.com/…'],
+        ['discordUrl', 'Discord (also the support contact in the Terms)', 'https://discord.gg/…'],
+        ['telegramUrl', 'Telegram', 'https://t.me/…'],
+      ].map(([k, label, ph]) => (
+        <label key={k} className="field">
+          <span className="label">{label}</span>
+          <input className="input" type="url" placeholder={ph} value={v[k]} onChange={(e) => setV((s) => ({ ...s, [k]: e.target.value }))} />
+        </label>
+      ))}
+      <button type="submit" className="btn primary" disabled={!changed || busy}>
+        Save &amp; restart site
+      </button>
+      <p className="note small">Shown in the footer, the Terms and the coming-soon page. Empty hides the icon. Saved to .env.local (X_URL, DISCORD_URL, TELEGRAM_URL).</p>
+      <RestartNote phase={phase} />
+    </form>
+  );
+}
+
+function Environment() {
+  const api = useApi();
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const load = useCallback(() => {
+    setError('');
+    return api('/api/admin/env')
+      .then(setData)
+      .catch((e) => setError(e.message));
+  }, [api]);
+  useEffect(() => {
+    load();
+  }, [load]);
+  if (error) return <p className="error">{error}</p>;
+  if (!data) return <Loader small label="Checking the environment" />;
+  const all = data.groups.flatMap((g) => g.rows);
+  const missing = all.filter((r) => r.status === 'missing').length;
+  const warn = all.filter((r) => r.status === 'warn').length;
+  return (
+    <div className="stack">
+      <p className={`note env-summary ${missing ? 'bad' : warn ? 'warn' : 'good'}`}>
+        {missing ? `${missing} setting${missing === 1 ? '' : 's'} missing` : warn ? `${warn} to check` : 'Everything is set'} · {data.cluster} · {data.pm2 ? 'running under pm2' : 'not under pm2 (restart by hand after saving)'}
+      </p>
+      <div className="env-grid">
+        <div className="stack">
+          <TokenCard data={data} onDone={load} />
+          <MarketCard data={data} setData={setData} />
+          <LinksCard data={data} onDone={load} />
+        </div>
+        <div className="stack">
+          {data.groups.map((g) => (
+            <div key={g.title} className="card stack tight">
+              <h3 className="section-title">{g.title}</h3>
+              <div className="env-list">
+                {g.rows.map((r) => (
+                  <EnvRow key={r.label} r={r} />
+                ))}
+              </div>
+            </div>
+          ))}
+          <p className="note small">Secrets are never shown here, only whether they&apos;re set. Edit everything else in .env.local on the server, then restart (NEXT_PUBLIC_ values also need a rebuild).</p>
+        </div>
+      </div>
     </div>
   );
 }
@@ -774,6 +1124,7 @@ export default function AdminPanel() {
       </div>
       {tab === 'overview' && <Overview />}
       {tab === 'site' && <SiteMode />}
+      {tab === 'env' && <Environment />}
       {tab === 'collections' && <Collections />}
       {tab === 'launches' && <Launches />}
       {tab === 'logs' && <Logs />}

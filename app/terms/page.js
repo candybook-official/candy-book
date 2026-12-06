@@ -1,13 +1,14 @@
 import { pageMeta } from '../../lib/meta';
 import AppHeader from '../../components/AppHeader';
 import SiteFooter from '../../components/SiteFooter';
+import { runtime, runtimeSymbol } from '../../components/runtime';
 
 export const metadata = pageMeta({ title: 'Terms and Conditions', description: 'The terms for using Candybook, the NFT launchpad on Solana.', path: '/terms' });
 
 const UPDATED = '4 December 2026';
 
 export default function TermsPage() {
-  const symbol = process.env.NEXT_PUBLIC_TOKEN_SYMBOL || 'CANDYBOOK';
+  const symbol = runtimeSymbol;
   return (
     <div className="app-page">
       <AppHeader />
@@ -76,8 +77,8 @@ export default function TermsPage() {
           <h2>10. Contact</h2>
           <p>
             Support is on our Discord: questions about these terms, a launch, a payment or your account all go there.{' '}
-            {process.env.NEXT_PUBLIC_DISCORD_URL ? (
-              <a href={process.env.NEXT_PUBLIC_DISCORD_URL} target="_blank" rel="noopener noreferrer">
+            {runtime.discordUrl ? (
+              <a href={runtime.discordUrl} target="_blank" rel="noopener noreferrer">
                 Join the Candybook Discord
               </a>
             ) : (

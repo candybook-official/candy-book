@@ -4551,3 +4551,166 @@ a.menu-profile:active {
 .filter-dialog .btn {
   white-space: nowrap;
 }
+
+/* Admin → Environment */
+.env-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .env-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.env-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.env-row,
+.env-monitor {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px dashed var(--border);
+}
+
+.env-list .env-row:first-child {
+  border-top: 0;
+}
+
+.env-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.env-label {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.env-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.env-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  border: 2px solid var(--outline);
+}
+
+.env-dot.ok {
+  background: #7FE3C4;
+}
+
+.env-dot.warn {
+  background: #FFE27A;
+}
+
+.env-dot.missing {
+  background: #FF5C7A;
+}
+
+.env-dot.off {
+  background: var(--bg);
+}
+
+.env-chip {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 2px solid var(--outline);
+  color: #3A2140;
+  background: var(--bg);
+}
+
+.env-chip.ok {
+  background: #7FE3C4;
+}
+
+.env-chip.warn {
+  background: #FFE27A;
+}
+
+.env-chip.missing {
+  background: #FF8FA8;
+}
+
+.env-chip.off {
+  color: var(--muted);
+}
+
+.env-current {
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 2px dashed var(--border);
+  background: var(--bg);
+}
+
+.env-ticker {
+  max-width: 200px;
+  text-transform: uppercase;
+}
+
+.env-ok {
+  color: #1F9D74;
+  font-weight: 600;
+}
+
+.env-diag {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 2px solid var(--border);
+}
+
+.env-phase {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.env-phase.error {
+  color: #D9364F;
+}
+
+.env-summary {
+  font-weight: 700;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 2px solid var(--outline);
+  color: #3A2140;
+}
+
+.env-summary.good {
+  background: #C9F7E8;
+}
+
+.env-summary.warn {
+  background: #FFF0B8;
+}
+
+.env-summary.bad {
+  background: #FFD0DA;
+}

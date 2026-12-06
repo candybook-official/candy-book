@@ -1,5 +1,6 @@
 'use client';
 
+import { runtimeSymbol } from './runtime';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePrivy } from '@privy-io/react-auth';
@@ -8,7 +9,7 @@ import { useSignTransaction, useWallets } from '@privy-io/react-auth/solana';
 // Buy / Sell / Withdraw (ported from OF On Chain): prepare on the server, review, sign in the
 // wallet, send through the server.
 
-const symbol = process.env.NEXT_PUBLIC_TOKEN_SYMBOL || 'CANDYBOOK';
+const symbol = runtimeSymbol;
 const clusterName = process.env.NEXT_PUBLIC_SOLANA_CLUSTER === 'mainnet' ? 'mainnet' : 'devnet';
 
 const b64ToBytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));

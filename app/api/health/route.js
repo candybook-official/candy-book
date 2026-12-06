@@ -1,4 +1,6 @@
 import { getPool } from '../../../lib/db';
+import { tokenCa } from '../../../lib/config';
+import { STARTED_AT } from '../../../lib/started';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,5 +15,5 @@ export async function GET() {
       db = 'error';
     }
   }
-  return Response.json({ ok: true, db, time: new Date().toISOString() });
+  return Response.json({ ok: true, db, time: new Date().toISOString(), startedAt: STARTED_AT, mint: tokenCa || null });
 }

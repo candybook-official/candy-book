@@ -1,8 +1,13 @@
 import './globals.css';
 import Providers from '../components/Providers';
 import { pageMeta } from '../lib/meta';
+import { publicRuntime } from '../lib/config';
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
+
+// Every page is rendered per request, so settings changed from /admin (token address, ticker, links)
+// show up after a restart without a rebuild.
+export const dynamic = 'force-dynamic';
 
 // Link previews: every page gets a title, description and card image (see lib/meta.js).
 export const metadata = {
@@ -25,6 +30,7 @@ export default function RootLayout({ children }) {
     <html lang="en" data-theme="light" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: `window.__CB=${JSON.stringify(publicRuntime()).replace(/</g, '\\u003c')}` }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link

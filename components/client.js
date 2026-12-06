@@ -4,11 +4,12 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { createPortal } from 'react-dom';
 import { usePrivy } from '@privy-io/react-auth';
 import { useCreateWallet, useSignTransaction, useWallets } from '@privy-io/react-auth/solana';
+import { runtimeSymbol } from './runtime';
 
 // Shared client helpers for the launchpad pages: API calls with the Privy token, wallet signing,
 // and the prepare -> (top up) -> review -> sign -> send flow.
 
-export const symbol = process.env.NEXT_PUBLIC_TOKEN_SYMBOL || 'CANDYBOOK';
+export const symbol = runtimeSymbol;
 export const clusterName = process.env.NEXT_PUBLIC_SOLANA_CLUSTER === 'mainnet' ? 'mainnet' : 'devnet';
 export const solscanTx = (sig) => `https://solscan.io/tx/${sig}${clusterName === 'mainnet' ? '' : '?cluster=devnet'}`;
 export const solscanAccount = (a) => `https://solscan.io/account/${a}${clusterName === 'mainnet' ? '' : '?cluster=devnet'}`;

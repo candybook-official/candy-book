@@ -1,5 +1,6 @@
 'use client';
 
+import { runtimeSymbol } from './runtime';
 import { useCallback, useEffect, useState } from 'react';
 import { usePrivy } from '@privy-io/react-auth';
 import { useExportWallet } from '@privy-io/react-auth/solana';
@@ -10,7 +11,7 @@ import ProfileVerify from './ProfileVerify';
 import { useMe } from './client';
 import Loader from './Loader';
 
-const symbol = process.env.NEXT_PUBLIC_TOKEN_SYMBOL || 'CANDYBOOK';
+const symbol = runtimeSymbol;
 
 function fmt(n, max = 4) {
   return Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: max });
