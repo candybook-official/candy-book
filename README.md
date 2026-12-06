@@ -9,6 +9,8 @@ Launch a collection, mint, trade and sweep, with every payment in **$CANDYBOOK**
 
 [Website](https://www.candybook.fun) · [Docs](https://docs.candybook.fun) · [API reference](https://docs.candybook.fun/api/reference) · [Build with AI](https://docs.candybook.fun/api/ai)
 
+[![X](https://img.shields.io/badge/@candybookfun-000000?style=for-the-badge&logo=x&logoColor=white)](https://x.com/candybookfun) [![Discord](https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/bdrMb4jbUq)
+
 ![Next.js](https://img.shields.io/badge/Next.js_16-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
 ![Solana](https://img.shields.io/badge/Solana-9945FF?style=for-the-badge&logo=solana&logoColor=white)
 ![Metaplex](https://img.shields.io/badge/Metaplex-FF8FC2?style=for-the-badge&logoColor=3A2140)
@@ -187,12 +189,12 @@ git pull && npm ci && npm run migrate && npm run build && pm2 restart candybook 
 - Server wallet keys and API secrets live only in `.env.local`, which is never committed.
 - Every trade is built on the server, signed by the user's wallet and settled idempotently, so a retry
   never pays twice. Stale trades are cleaned up automatically.
-- Found a security issue? Please report it privately on our Discord instead of opening a public issue.
+- Found a security issue? Please report it privately on our [Discord](https://discord.gg/bdrMb4jbUq) instead of opening a public issue.
 
 <div align="center">
 
 ---
 
-Made with 🍬 for Solana · [candybook.fun](https://www.candybook.fun)
+Made with 🍬 for Solana · [candybook.fun](https://www.candybook.fun) · [X](https://x.com/candybookfun) · [Discord](https://discord.gg/bdrMb4jbUq)
 
 </div>

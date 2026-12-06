@@ -132,7 +132,10 @@ export default function MarketExplore() {
                     {c.verified && <VerifiedIcon size={14} />}
                   </strong>
                 </span>
-                <span data-label="Floor">{money(c.floorUsd)}</span>
+                <span data-label="Floor">
+                  {money(c.floorUsd)}
+                  {c.floorSource === 'mint' && <span className="note small block">mint price</span>}
+                </span>
                 <span data-label="Top offer">{money(c.topOfferUsd)}</span>
                 <span data-label="Listed">{c.listed.toLocaleString()}</span>
                 <span data-label="Volume">{usd(c.volumeUsd)}</span>
