@@ -54,7 +54,7 @@ export default function Providers({ children }) {
     <PrivyProvider
       appId={appId}
       config={{
-        loginMethods: ['twitter', 'email', 'wallet'],
+        loginMethods: ['twitter', 'google', 'discord', 'email', 'wallet'],
         appearance: {
           theme: 'light',
           accentColor: '#E2559A',
