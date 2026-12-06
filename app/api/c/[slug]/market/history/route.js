@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 export const GET = route(
   async ({ params }) => {
     const c = await getBySlug(params.slug);
-    if (!c || !['LIVE', 'ENDING', 'CLOSED'].includes(c.status)) throw new CollectionError('Collection not found');
+    if (!c || !['LIVE', 'ENDING', 'CLOSED', 'EXTERNAL'].includes(c.status)) throw new CollectionError('Collection not found');
     return { days: await marketHistory(c) };
   },
   { auth: false }

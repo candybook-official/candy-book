@@ -65,7 +65,7 @@ function Overview() {
   const cs = data.collections;
   const launched = (cs.LIVE ?? 0) + (cs.ENDING ?? 0) + (cs.CLOSED ?? 0);
   const inSetup = Object.entries(cs)
-    .filter(([s]) => !['LIVE', 'ENDING', 'CLOSED'].includes(s))
+    .filter(([s]) => !['LIVE', 'ENDING', 'CLOSED', 'EXTERNAL'].includes(s))
     .reduce((n, [, v]) => n + v, 0);
   const tokUsd = (t, u) => `${t}${u != null ? ` (${usd(u)})` : ''}`;
   return (

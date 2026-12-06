@@ -130,6 +130,11 @@ export default function MarketExplore() {
                   <strong>
                     {c.name}
                     {c.verified && <VerifiedIcon size={14} />}
+                    {c.external && (
+                      <span className="note small block" title="Not launched on Candybook">
+                        Third-party
+                      </span>
+                    )}
                   </strong>
                 </span>
                 <span data-label="Floor">

@@ -18,6 +18,20 @@ export default function EmbedCard({ slug }) {
       .catch(() => setC(null));
   }, [slug]);
   if (!c) return <div className="embed-card"><Loader small /></div>;
+  // Third-party collections have no mint: link to their marketplace page instead.
+  if (c.external) {
+    return (
+      <div className="embed-card">
+        <div className="embed-img">{c.image ? <Img src={c.image} alt="" /> : <span aria-hidden="true">🍬</span>}</div>
+        <div className="stack tight">
+          <strong className="col-card-name">{c.name}</strong>
+          <a className="btn primary" href={`/c/${c.slug}`} target="_blank" rel="noopener noreferrer">
+            Trade on Candybook
+          </a>
+        </div>
+      </div>
+    );
+  }
   const pct = c.supply ? Math.min(100, (c.minted / c.supply) * 100) : 0;
   const soldOut = c.minted >= c.supply;
   const href = `/c/${c.slug}${ref ? `?ref=${encodeURIComponent(ref)}` : ''}`;

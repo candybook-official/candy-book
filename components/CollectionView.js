@@ -844,6 +844,53 @@ function Banner({ src }) {
   return <div className={ready ? 'hero-banner' : 'hero-banner loading'} style={src && ready ? { backgroundImage: `url(${src})` } : undefined} />;
 }
 
+const STANDARD_LABEL = { core: 'Metaplex Core', legacy: 'Metaplex Legacy', compressed: 'Compressed', pnft: 'Programmable NFT' };
+
+/**
+ * A third-party collection (launched somewhere else): marketplace only. Holders list from "Your NFTs"
+ * or the NFT's page; there's no mint, pool, referral link or mint analytics.
+ */
+function ExternalCollection({ c, version, onTraded }) {
+  return (
+    <div className="stack">
+      <Banner src={c.banner} />
+      <div className={`col-head${c.image ? ' with-cover' : ''}`}>
+        {c.image && <Img className="col-cover" src={c.image} alt="" />}
+        <div className="stack tight grow col-head-text">
+          <h1 className="page-title flush">
+            {c.name}
+            {c.verified && <VerifiedIcon size={28} />}
+          </h1>
+          {c.description && <Description text={c.description} />}
+          <Links c={c} />
+          <div className="row wrap gap-s">
+            <span className="pill-s" title="This collection wasn't launched on Candybook. Its NFTs can be listed, bought and offered on here.">
+              Third-party collection
+            </span>
+            {c.collectionAddress && (
+              <a className="pill-s" href={solscanAccount(c.collectionAddress)} target="_blank" rel="noopener noreferrer">
+                On-chain
+              </a>
+            )}
+            <span className="pill-s">{STANDARD_LABEL[c.standard] ?? 'NFT'}</span>
+          </div>
+        </div>
+      </div>
+      {c.suspended && (
+        <div className="suspended-banner" role="alert">
+          <strong>Suspended by Candybook.</strong> Trading is paused{c.suspendedReason ? `: ${c.suspendedReason.replace(/[.!?]*$/, '')}.` : '.'} You can still cancel your listings and offers.
+        </div>
+      )}
+      <p className="note small">
+        Not launched on Candybook: check the collection address before you buy. Royalties set on each NFT are paid to its creators on every sale.
+      </p>
+      <HolderListings c={c} version={version} onTraded={onTraded} />
+      <YourNfts c={c} version={version} pool={null} onTraded={onTraded} />
+      <CollectionMarket c={c} version={version} onTraded={onTraded} />
+    </div>
+  );
+}
+
 export default function CollectionView({ slug }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -872,6 +919,7 @@ export default function CollectionView({ slug }) {
   if (error && !data) return <p className="error">{error}</p>;
   if (!data) return <Loader page label="Loading the collection" />;
   const c = data.collection;
+  if (c.external) return <ExternalCollection c={c} version={version} onTraded={refresh} />;
   return (
     <div className="stack">
       <Banner src={c.banner} />
@@ -900,7 +948,7 @@ export default function CollectionView({ slug }) {
               </span>
             )}
             <span className="pill-s">{c.royaltyPct}% royalty</span>
-            <span className="pill-s">{{ core: 'Metaplex Core', legacy: 'Metaplex Legacy', compressed: 'Compressed' }[c.standard] ?? 'Metaplex Core'}</span>
+            <span className="pill-s">{STANDARD_LABEL[c.standard] ?? 'Metaplex Core'}</span>
           </div>
         </div>
       </div>

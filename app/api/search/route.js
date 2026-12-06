@@ -6,9 +6,11 @@ import { searchProfiles, verifiedByWallet } from '../../../lib/profiles';
 
 export const dynamic = 'force-dynamic';
 
-const LAUNCHED = "status IN ('LIVE', 'ENDING', 'CLOSED') AND suspended = 0";
+// Launches, and third-party collections already on the marketplace.
+const LAUNCHED = "status IN ('LIVE', 'ENDING', 'CLOSED', 'EXTERNAL') AND suspended = 0";
 
 function state(c) {
+  if (c.status === 'EXTERNAL') return ['market', 'Marketplace'];
   if (c.supply > 0 && c.minted >= c.supply) return ['sold-out', 'Sold out'];
   if (c.status === 'LIVE') return ['live', 'Live'];
   return ['ended', 'Ended'];
@@ -45,7 +47,7 @@ export const GET = route(
     if (q.startsWith('@')) return { collections: [], profiles, address: null };
     const rows = await query(
       `SELECT slug, name, image_url, minted, supply, status, verified FROM collections WHERE ${LAUNCHED} AND (name LIKE ? OR symbol LIKE ?)
-       ORDER BY (name LIKE ?) DESC, FIELD(status, 'LIVE', 'ENDING', 'CLOSED'), live_at DESC LIMIT 12`,
+       ORDER BY (name LIKE ?) DESC, FIELD(status, 'LIVE', 'ENDING', 'CLOSED', 'EXTERNAL'), live_at DESC LIMIT 12`,
       [like, like, `${q.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`]
     );
     return { collections: rows.map(view), profiles, address: null };

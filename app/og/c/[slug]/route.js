@@ -2,7 +2,7 @@ import { getBySlug } from '../../../../lib/collections';
 import { Wordmark, ogCard } from '../../../../lib/og-card';
 import { siteUrl } from '../../../../lib/meta';
 
-const LAUNCHED = ['LIVE', 'ENDING', 'CLOSED'];
+const SHOWN = ['LIVE', 'ENDING', 'CLOSED', 'EXTERNAL']; // EXTERNAL: third-party collections on the marketplace
 const abs = (u) => (!u ? null : /^https?:\/\//i.test(u) ? u : `${siteUrl}${u}`);
 
 /** The image URL if it loads within a couple of seconds, else null (the card is drawn without it). */
@@ -20,10 +20,11 @@ async function reachable(url) {
 export async function GET(_req, { params }) {
   const { slug } = await params;
   const c = await getBySlug(slug).catch(() => null);
-  if (!c || !LAUNCHED.includes(c.status)) return Response.redirect(`${siteUrl}/og`, 302);
+  if (!c || !SHOWN.includes(c.status)) return Response.redirect(`${siteUrl}/og`, 302);
   const [banner, cover] = await Promise.all([reachable(abs(c.banner_url)), reachable(abs(c.image_url))]);
   const pct = c.supply ? Math.min(100, Math.round((c.minted / c.supply) * 100)) : 0;
-  const state = c.supply && c.minted >= c.supply ? 'Sold out' : c.status === 'LIVE' ? 'Minting now' : 'Mint ended';
+  const external = c.status === 'EXTERNAL';
+  const state = external ? 'On the marketplace' : c.supply && c.minted >= c.supply ? 'Sold out' : c.status === 'LIVE' ? 'Minting now' : 'Mint ended';
   const price = c.price_cents ? `$${(c.price_cents / 100).toFixed(2)}` : 'Free';
   try {
     return await ogCard(
@@ -37,10 +38,12 @@ export async function GET(_req, { params }) {
             <div style={{ fontSize: 64, lineHeight: 1.05, maxWidth: 820 }}>{c.name.slice(0, 32)}</div>
             <div style={{ display: 'flex', gap: 14, fontSize: 30 }}>
               <span style={{ padding: '4px 18px', borderRadius: 999, background: c.status === 'LIVE' ? '#7FE3C4' : '#FFE27A', border: '4px solid #3A2140' }}>{state}</span>
-              <span style={{ padding: '4px 18px', borderRadius: 999, background: '#fff', border: '4px solid #3A2140' }}>{price}</span>
-              <span style={{ padding: '4px 18px', borderRadius: 999, background: '#fff', border: '4px solid #3A2140' }}>
-                {c.minted.toLocaleString('en-US')} / {c.supply.toLocaleString('en-US')} · {pct}%
-              </span>
+              {!external && <span style={{ padding: '4px 18px', borderRadius: 999, background: '#fff', border: '4px solid #3A2140' }}>{price}</span>}
+              {!external && (
+                <span style={{ padding: '4px 18px', borderRadius: 999, background: '#fff', border: '4px solid #3A2140' }}>
+                  {c.minted.toLocaleString('en-US')} / {c.supply.toLocaleString('en-US')} · {pct}%
+                </span>
+              )}
             </div>
           </div>
         </div>

@@ -282,6 +282,20 @@ function Marketplace() {
         <li>Change the price any time without a transaction. List up to 10 at once.</li>
         <li>The creator&apos;s royalty comes out of the price. Royalties are always paid.</li>
       </ul>
+      <h2>Third-party NFTs</h2>
+      <ul>
+        <li>
+          NFTs from collections launched elsewhere can be listed too, if they belong to a verified on-chain collection: Metaplex Core, Metaplex Legacy, programmable NFTs
+          (pNFTs) and compressed NFTs.
+        </li>
+        <li>Find them under Your NFTs on the Wallet page and list them from the NFT&apos;s page. The collection gets its own page on Candybook, marked Third-party, with listings, offers and stats.</li>
+        <li>Royalties are read from each NFT on chain and paid to its creators on every sale.</li>
+        <li>
+          Some NFTs can&apos;t move while they&apos;re staked, locked or listed elsewhere, and some collections block transfers. Candybook checks every transaction before you sign it, so these
+          stop with a message instead of failing.
+        </li>
+        <li>Third-party collections aren&apos;t reviewed by Candybook: check the collection address before you buy.</li>
+      </ul>
       <h2>Buying</h2>
       <ul>
         <li>The buyer pays the price plus the fee (2.5%, or 1.5% for holders).</li>

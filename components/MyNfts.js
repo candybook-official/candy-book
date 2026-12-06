@@ -6,7 +6,8 @@ import Pager, { usePagedList } from './Pager';
 import Loader from './Loader';
 import Img from './Img';
 
-// The signed-in wallet's NFTs from Candybook collections (read from the chain).
+// The signed-in wallet's NFTs from verified collections: Candybook launches and third-party ones (read from the chain).
+// Each opens its NFT page, where it can be listed on the marketplace.
 
 export default function MyNfts() {
   const me = useMe();
@@ -29,12 +30,13 @@ export default function MyNfts() {
       ) : !nfts ? (
         <Loader small label="Loading your NFTs" />
       ) : !nfts.length ? (
-        <p className="note">No Candybook NFTs in this wallet yet.</p>
+        <p className="note">No NFTs from verified collections in this wallet yet.</p>
       ) : (
         <>
+        <p className="note small">Open an NFT to list it on the marketplace. NFTs from other collections can be listed too.</p>
         <div className="thumbs fill">
           {pager.rows.map((n) => (
-            <a key={n.id} className="thumb" href={`/nft/${n.id}`} title={n.collectionName}>
+            <a key={n.id} className="thumb" href={`/nft/${n.id}`} title={n.collectionName ? `${n.collectionName}${n.thirdParty ? ' (third-party)' : ''}` : undefined}>
               {n.image ? <Img src={n.image} alt={n.name} loading="lazy" /> : <span className="thumb-blank">🍬</span>}
               <figcaption>{n.name}</figcaption>
             </a>

@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 export const GET = route(
   async ({ request, params }) => {
     const c = await getBySlug(params.slug);
-    if (!c || !['LIVE', 'ENDING', 'CLOSED'].includes(c.status)) throw new CollectionError('Collection not found');
+    if (!c || !['LIVE', 'ENDING', 'CLOSED', 'EXTERNAL'].includes(c.status)) throw new CollectionError('Collection not found');
     const { page, limit } = pageParams(request.url, { size: 12 });
     const sp = new URL(request.url).searchParams;
     const me = sp.get('me');

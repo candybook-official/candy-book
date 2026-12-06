@@ -10,7 +10,9 @@ export const dynamic = 'force-dynamic';
 export const GET = route(
   async ({ params }) => {
     const c = await getBySlug(params.slug);
-    if (!c || !['LIVE', 'ENDING', 'CLOSED'].includes(c.status)) throw new CollectionError('Collection not found');
+    if (!c || !['LIVE', 'ENDING', 'CLOSED', 'EXTERNAL'].includes(c.status)) throw new CollectionError('Collection not found');
+    // Third-party collections are marketplace-only: no mint, pool, preview or mint analytics.
+    if (c.status === 'EXTERNAL') return { collection: { ...publicView(c), creatorProfile: null }, analytics: null, preview: [], pool: null };
     const phases = await getPhases(c.id);
     const [analytics, preview, pool, creators] = await Promise.all([
       getAnalytics(c, phases),

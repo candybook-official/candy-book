@@ -45,15 +45,25 @@ export default function NftView({ address }) {
 
   if (error) return <p className="error">{error}</p>;
   if (!nft) return <Loader page label="Loading this NFT" />;
+  // Third-party NFTs: the collection page may only exist once the marketplace has seen the collection.
+  const slug = nft.slug ?? market?.slug ?? null;
+  const collectionName = nft.collectionName || market?.collectionName || '';
   return (
     <div className="nft-view">
       <div className="nft-art">{nft.image ? <Img src={nft.image} alt={nft.name} /> : <span aria-hidden="true">🍬</span>}</div>
       <div className="stack">
-        {nft.slug && (
-          <a className="pill-s fit" href={`/c/${nft.slug}`}>
-            {nft.collectionName}
-            {market?.verified && <VerifiedIcon size={15} />}
-          </a>
+        {slug && (
+          <span className="row wrap gap-s">
+            <a className="pill-s fit" href={`/c/${slug}`}>
+              {collectionName}
+              {market?.verified && <VerifiedIcon size={15} />}
+            </a>
+            {market?.external && (
+              <span className="pill-s fit" title="This collection wasn't launched on Candybook">
+                Third-party
+              </span>
+            )}
+          </span>
         )}
         <h1 className="page-title flush">{nft.name}</h1>
         {nft.description && <p className="desc">{nft.description}</p>}
@@ -68,6 +78,7 @@ export default function NftView({ address }) {
         </p>
         )}
         <NftMarket address={address} name={nft.name} m={market} onChanged={loadMarket} />
+        {market && !market.tradable && market.reason && <p className="note small">{market.reason}</p>}
         {nft.attributes.length > 0 && (
           <div className="traits">
             {nft.attributes.map((a, i) => (

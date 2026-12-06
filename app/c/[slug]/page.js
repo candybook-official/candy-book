@@ -8,7 +8,15 @@ import { pageMeta } from '../../../lib/meta';
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const c = await getBySlug(slug).catch(() => null);
-  if (!c || !['LIVE', 'ENDING', 'CLOSED'].includes(c.status)) return pageMeta({ title: 'Collection not found', path: `/c/${slug}`, noindex: true });
+  if (!c || !['LIVE', 'ENDING', 'CLOSED', 'EXTERNAL'].includes(c.status)) return pageMeta({ title: 'Collection not found', path: `/c/${slug}`, noindex: true });
+  if (c.status === 'EXTERNAL') {
+    return pageMeta({
+      title: c.name,
+      description: c.description || `Buy, sell and make offers on ${c.name} NFTs on Candybook.`,
+      path: `/c/${c.slug}`,
+      image: `/og/c/${encodeURIComponent(c.slug)}`,
+    });
+  }
   const price = c.price_cents ? `$${(c.price_cents / 100).toFixed(2)}` : 'free';
   return pageMeta({
     title: c.name,

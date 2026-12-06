@@ -5,13 +5,17 @@ import { isAddress } from '../../../lib/collection-rules.mjs';
 
 export const dynamic = 'force-dynamic';
 
-/** Candybook NFTs the signed-in wallet holds (?collection=<address> for one collection). Read from the chain. */
+/**
+ * NFTs the signed-in wallet holds: ?collection=<address> for one collection, otherwise every NFT from a
+ * verified collection (Candybook launches and third-party collections, which can be listed too).
+ */
 export const GET = route(
   async ({ request, user }) => {
     const wallet = user.wallet_address;
     if (!wallet) throw new MintError('Sign in with a Solana wallet first');
     const one = new URL(request.url).searchParams.get('collection');
-    return { wallet, nfts: await walletNfts(wallet, one && isAddress(one) ? one : null) };
+    const only = one && isAddress(one) ? one : null;
+    return { wallet, nfts: await walletNfts(wallet, only, { all: !only }) };
   },
   { scope: 'my-nfts', max: 30 }
 );
