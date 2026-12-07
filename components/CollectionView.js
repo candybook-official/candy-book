@@ -66,6 +66,8 @@ function MintPanel({ c, pool, onMinted, picked, onUnpick }) {
   const ref = useRef_(c.slug);
   const [elig, setElig] = useState({});
   const [active, setActive] = useState(null);
+  const [qty, setQty] = useState(1);
+  const [job, setJob] = useState(null);
   const flow = useTxFlow(me.wallet, { prepareUrl: '/api/mint/prepare', submitUrl: '/api/mint/submit' });
   const soldOut = c.minted >= c.supply;
   const ended = c.phase === 'ended';
@@ -81,6 +83,11 @@ function MintPanel({ c, pool, onMinted, picked, onUnpick }) {
   const visible = c.phases.filter((p) => p.state !== 'ended');
   const shown = visible.length ? visible : c.phases;
   const pickMode = c.mintMode === 'pick';
+  // Several at once: random mints (or a random pick where buyers pick), up to 10, within what's left.
+  const canMany = !(pickMode && picked);
+  const maxFor = (e) => Math.max(1, Math.min(10, c.supply - c.minted, e?.limit ? Math.max(1, e.limit - e.minted) : 10));
+  const stepUsd = pool ? (pool.startUsd * pool.stepPct) / 100 : 0;
+  const estimate = (p, n) => (pool ? n * pool.buyUsd + stepUsd * ((n * (n - 1)) / 2) : n * (p.priceUsd || 0));
 
   return (
     <div className="card stack mint-panel">
@@ -177,16 +184,44 @@ function MintPanel({ c, pool, onMinted, picked, onUnpick }) {
                     <p className="note small warn-text">{e.reason}</p>
                   ) : (
                     <>
+                      {canMany && maxFor(e) > 1 && (
+                        <div className="qty-row">
+                          <span className="label">How many</span>
+                          <div className="qty-stepper" role="group" aria-label="How many to mint">
+                            <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} disabled={Math.min(qty, maxFor(e)) <= 1} aria-label="One less">
+                              −
+                            </button>
+                            <span aria-live="polite">{Math.min(qty, maxFor(e))}</span>
+                            <button type="button" onClick={() => setQty((q) => Math.min(maxFor(e), q + 1))} disabled={qty >= maxFor(e)} aria-label="One more">
+                              +
+                            </button>
+                          </div>
+                          {(pool || p.priceUsd > 0) && Math.min(qty, maxFor(e)) > 1 && <span className="note small">≈ {usd(estimate(p, Math.min(qty, maxFor(e))))} + fee</span>}
+                        </div>
+                      )}
                       <button
                         type="button"
                         className="btn primary"
                         disabled={flow.busy || !me.wallet || (active !== null && active !== p.idx && flow.stage !== 'idle')}
                         onClick={() => {
+                          const n = canMany ? Math.min(qty, maxFor(e)) : 1;
+                          if (n > 1) {
+                            setJob(jobs.mintMany(c, { phase: p.idx, count: n, ref }));
+                            return;
+                          }
                           setActive(p.idx);
                           flow.prepare({ collectionId: c.id, phase: p.idx, ref: ref || undefined, item: pickMode && picked ? picked.idx : undefined });
                         }}
                       >
-                        {flow.busy && active === p.idx ? 'Preparing…' : pickMode ? (picked ? `Mint ${picked.name}` : 'Mint a random one') : 'Mint'}
+                        {flow.busy && active === p.idx
+                          ? 'Preparing…'
+                          : pickMode && picked
+                            ? `Mint ${picked.name}`
+                            : canMany && Math.min(qty, maxFor(e)) > 1
+                              ? `Mint ${Math.min(qty, maxFor(e))}${pickMode ? ' random' : ''}`
+                              : pickMode
+                                ? 'Mint a random one'
+                                : 'Mint'}
                       </button>
                       {e?.limit ? <p className="note small">You&apos;ve minted {e.minted} of {e.limit} here</p> : null}
                       {active === p.idx && flow.stage === 'idle' && flow.error && <p className="error">{flow.error}</p>}
@@ -201,10 +236,153 @@ function MintPanel({ c, pool, onMinted, picked, onUnpick }) {
             );
           })}
           <p className="note small">
+            {!pickMode && 'You get a random NFT from the ones not minted yet. '}
             Paid in ${symbol} at the live price, plus a 2.5% fee (1.5% if you hold $100+ of ${symbol}).
             {c.maxPerWallet ? ` Limit ${c.maxPerWallet} per wallet across all phases.` : ''}
+            {pool ? ' Minting several at once: each one costs a step more than the last.' : ''}
           </p>
         </div>
+      )}
+      {job && (
+        <BatchModal
+          job={job}
+          onClose={(changed) => {
+            setJob(null);
+            if (changed) {
+              setQty(1);
+              onMinted();
+              loadElig();
+            }
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * The whole collection (any mint mode, random ones too): every NFT with its rarity rank, trait filters,
+ * sorting, and which are minted already (minted ones open their NFT page).
+ */
+function CollectionGallery({ c, version }) {
+  const top = useRef(null);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(24);
+  const [sort, setSort] = useState('idx');
+  const [status, setStatus] = useState('all');
+  const [traits, setTraits] = useState({});
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const traitQs = traitQuery(traits);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/c/${encodeURIComponent(c.slug)}/items?all=1&page=${page}&limit=${limit}&sort=${sort}&status=${status}${traitQs}`, { cache: 'no-store' })
+      .then(async (r) => {
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error || 'Could not load the collection');
+        if (!live) return;
+        setError('');
+        setData(d);
+        if (d.pages < page) setPage(d.pages);
+      })
+      .catch((e) => live && setError(e.message));
+    return () => {
+      live = false;
+    };
+  }, [c.slug, page, limit, sort, status, traitQs, version]);
+
+  const goPage = (p) => {
+    setPage(p);
+    top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const filter = (next) => {
+    setTraits(next);
+    setPage(1);
+  };
+  const filtered = Object.keys(traits).length > 0 || status !== 'all';
+
+  return (
+    <div className="stack" ref={top}>
+      <div className="row between wrap gap-s">
+        <h3 className="section-title">The collection</h3>
+        <span className="row wrap gap-s">
+          {data && (
+            <span className="note small">
+              {filtered ? `${data.total.toLocaleString()} match` : `${data.total.toLocaleString()} NFTs`}
+              {data.minted ? ` · ${data.minted.toLocaleString()} minted` : ''}
+            </span>
+          )}
+          {data && <FilterButton traits={data.traits ?? []} picked={traits} onChange={filter} />}
+          <select
+            className="input sort-select"
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value);
+              setPage(1);
+            }}
+            aria-label="Show"
+          >
+            <option value="all">All</option>
+            <option value="available">Not minted yet</option>
+            <option value="minted">Minted</option>
+          </select>
+          <select
+            className="input sort-select"
+            value={sort}
+            onChange={(e) => {
+              setSort(e.target.value);
+              setPage(1);
+            }}
+            aria-label="Sort NFTs"
+          >
+            <option value="idx">In order</option>
+            {data?.rarity && <option value="rarity">Rarest first</option>}
+            {data?.rarity && <option value="rarity-desc">Most common first</option>}
+          </select>
+        </span>
+      </div>
+      <ActiveFilters picked={traits} onChange={filter} />
+      {error && <p className="error">{error}</p>}
+      {!data && !error && <Loader label="Loading the collection" />}
+      {data && (
+        <>
+          {data.items.length ? (
+            <div className="thumbs pick-grid">
+              {data.items.map((it) => {
+                const inner = (
+                  <>
+                    {it.image ? <Img src={it.image} alt={it.name} loading="lazy" /> : <span className="thumb-blank">🍬</span>}
+                    {it.rank && <span className="rank-badge">#{it.rank}</span>}
+                    {it.asset && <span className="minted-badge">Minted</span>}
+                    <figcaption>{it.name}</figcaption>
+                  </>
+                );
+                return it.asset ? (
+                  <a key={it.idx} className="thumb" href={`/nft/${it.asset}`}>
+                    {inner}
+                  </a>
+                ) : (
+                  <figure key={it.idx} className="thumb">
+                    {inner}
+                  </figure>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="note">Nothing matches those filters.</p>
+          )}
+          <Pager
+            page={data.page}
+            pages={data.pages}
+            onPage={goPage}
+            limit={limit}
+            total={data.total}
+            onLimit={(n) => {
+              setLimit(n);
+              setPage(1);
+            }}
+          />
+        </>
       )}
     </div>
   );
@@ -986,14 +1164,7 @@ export default function CollectionView({ slug }) {
               }}
             />
           ) : (
-            <div className="thumbs">
-              {data.preview.map((p) => (
-                <figure key={p.idx} className="thumb">
-                  <Img src={p.image} alt={p.name} loading="lazy" />
-                  <figcaption>{p.name}</figcaption>
-                </figure>
-              ))}
-            </div>
+            <CollectionGallery c={c} version={version} />
           )}
           <YourNfts c={c} version={version} pool={data.pool} onTraded={refresh} />
           <CollectionMarket c={c} version={version} onTraded={refresh} />

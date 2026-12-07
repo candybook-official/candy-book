@@ -233,6 +233,11 @@ function Minting() {
         <li>If you&apos;re short of $CANDYBOOK, Candybook swaps a little SOL for exactly what you need first.</li>
         <li>You pay the NFT&apos;s rent and the network fee in SOL (about 0.003 SOL for Core, 0.012 for Legacy, almost nothing for Compressed).</li>
         <li>Where buyers pick, choose the exact NFT. Otherwise you get a random one.</li>
+        <li>
+          Mint up to 10 at once: set How many before you press Mint (random mints, or random picks where buyers pick). Each is its own transaction at the price it would cost one by one,
+          so on a bonding curve each one costs a step more.
+        </li>
+        <li>The collection page shows every NFT in the collection with its rarity rank and traits, and which ones are minted already. Filter by trait or show only the ones not minted yet.</li>
         <li>Phases can be limited to an allowlist, holders of another collection, or $CANDYBOOK holders. The mint page tells you whether you can mint in each phase.</li>
       </ul>
       <h2>Rarity</h2>

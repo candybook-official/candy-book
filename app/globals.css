@@ -4712,3 +4712,69 @@ a.menu-profile:active {
 .env-summary.bad {
   background: #FFD0DA;
 }
+
+/* collection gallery: minted marker */
+.minted-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 2px solid var(--outline);
+  background: #7FE3C4;
+  color: #3A2140;
+  font-family: Fredoka, system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.pick-grid figure.thumb,
+.pick-grid a.thumb {
+  position: relative;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* mint panel: how many at once */
+.qty-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.qty-stepper {
+  display: inline-flex;
+  align-items: center;
+  border: 2px solid var(--outline);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.qty-stepper button {
+  width: 36px;
+  height: 34px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: Fredoka, system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.qty-stepper button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.qty-stepper span {
+  min-width: 30px;
+  text-align: center;
+  font-family: Fredoka, system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 17px;
+}
