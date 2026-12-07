@@ -5755,10 +5755,10 @@ a.dao-stat:hover {
   margin-top: 6px;
 }
 
-/* ───────────── Home: featured projects carousel ───────────── */
+/* ───────────── Home: featured projects carousel (between the hero and the collections) ───────────── */
 
 .home-featured {
-  margin-top: 56px;
+  margin-top: 48px;
 }
 .feat-carousel {
   position: relative;
@@ -5799,6 +5799,16 @@ a.dao-stat:hover {
   display: block;
   user-select: none;
   -webkit-user-drag: none;
+}
+/* a banner with a dark mode image: the theme decides which picture shows */
+.feat-media .feat-img-dark {
+  display: none;
+}
+[data-theme='dark'] .feat-media.has-dark .feat-img-light {
+  display: none;
+}
+[data-theme='dark'] .feat-media.has-dark .feat-img-dark {
+  display: block;
 }
 .feat-over {
   position: absolute;
@@ -5964,6 +5974,13 @@ a.dao-stat:hover {
   border: 3px solid var(--border);
   background: linear-gradient(135deg, #FFD3E6, #D9C8FF);
 }
+.feat-admin-preview.dark {
+  background: linear-gradient(135deg, #2A1240, #7A2A6E);
+  color: #FFF6EE;
+}
+.feat-admin-thumb.dark {
+  background: linear-gradient(135deg, #2A1240, #7A2A6E);
+}
 .feat-admin-preview.empty {
   display: flex;
   align-items: center;
@@ -6114,60 +6131,6 @@ a.home-feature:hover {
 .home-pillar p,
 .home-feature p {
   margin: 0;
-}
-
-.home-how {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-}
-.home-flow {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  align-items: flex-start;
-}
-.home-steps {
-  list-style: none;
-  counter-reset: step;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.home-steps li {
-  counter-increment: step;
-  position: relative;
-  padding-left: 50px;
-  line-height: 1.5;
-  color: var(--muted);
-}
-.home-steps li strong {
-  color: var(--text);
-}
-.home-steps li::before {
-  content: counter(step);
-  position: absolute;
-  left: 0;
-  top: -2px;
-  width: 34px;
-  height: 34px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 11px;
-  border: 3px solid var(--outline);
-  font-family: Fredoka, system-ui, sans-serif;
-  font-weight: 700;
-  color: #3A2140;
-  background: #FFE27A;
-}
-.home-flow:first-child .home-steps li::before {
-  background: #FF8FC2;
-}
-.home-flow:last-child .home-steps li::before {
-  background: #7FE3C4;
 }
 
 .home-features {
@@ -6346,7 +6309,6 @@ a.home-feature:hover {
 }
 @media (max-width: 760px) {
   .home-pillars,
-  .home-how,
   .home-faq {
     grid-template-columns: 1fr;
   }

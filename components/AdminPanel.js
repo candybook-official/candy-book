@@ -637,11 +637,41 @@ const toLocalInput = (v) => {
 const fromLocalInput = (s) => (s ? new Date(s).toISOString() : null);
 
 const FEAT_STATE = { live: ['live', 'Showing'], scheduled: ['upcoming', 'Scheduled'], ended: ['ended', 'Ended'], hidden: ['ended', 'Hidden'] };
-const FEAT_BLANK = { title: '', body: '', image: '', link: '', button: 'Learn more', showText: true, active: true, startsAt: '', endsAt: '' };
+const FEAT_BLANK = { title: '', body: '', image: '', imageDark: '', link: '', button: 'Learn more', showText: true, active: true, startsAt: '', endsAt: '' };
+
+/** One banner image: preview, upload button and a link field. */
+function FeatImageField({ label, hint, value, onChange, onPick, progress, busy, dark = false, removable = false }) {
+  return (
+    <div className="field">
+      <span className="label">{label}</span>
+      {value ? (
+        <div className={`feat-admin-preview${dark ? ' dark' : ''}`}>
+          <Img src={value} alt="" />
+        </div>
+      ) : (
+        <div className={`feat-admin-preview empty note small${dark ? ' dark' : ''}`}>{dark ? 'No dark image: the main image is used' : 'No image yet'}</div>
+      )}
+      <div className="row wrap gap-s">
+        <label className="btn ghost small-btn">
+          {progress !== null ? `Uploading ${Math.round(progress * 100)}%` : value ? 'Replace image' : 'Upload image'}
+          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={onPick} disabled={busy} />
+        </label>
+        {removable && value && (
+          <button type="button" className="link-btn small" onClick={() => onChange('')} disabled={busy}>
+            Remove
+          </button>
+        )}
+        <span className="note small">{hint} PNG, JPG, WebP or GIF up to 5 MB, or paste a link:</span>
+      </div>
+      <input className="input" value={value} onChange={(e) => onChange(e.target.value)} placeholder="https://…/banner.png" />
+    </div>
+  );
+}
 
 /**
- * Featured projects: the banner carousel under the collections on the home page. Each banner has an image
- * (3:1, 1500 × 500), a button with its own link, optional text over the image and optional start / end times.
+ * Featured projects: the banner carousel above the collections on the home page. Each banner has an image
+ * (3:1, 1500 × 500) and an optional dark mode image (without one, the main image shows in both themes), a
+ * button with its own link, optional text over the image and optional start / end times.
  * One showing banner sits still; two or more slide.
  */
 function FeaturedAdmin() {
@@ -652,7 +682,7 @@ function FeaturedAdmin() {
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState(null);
+  const [progress, setProgress] = useState(null); // { field, pct } while an image uploads
 
   const load = useCallback(
     () =>
@@ -682,16 +712,16 @@ function FeaturedAdmin() {
     }
   }
 
-  async function pickImage(e) {
+  async function pickImage(e, field) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) return setError('The image must be 5 MB or less');
     setError('');
-    setProgress(0);
+    setProgress({ field, pct: 0 });
     try {
-      const { url } = await upload('/api/admin/featured/image', file, setProgress);
-      setForm((f) => ({ ...f, image: url }));
+      const { url } = await upload('/api/admin/featured/image', file, (pct) => setProgress({ field, pct }));
+      setForm((f) => ({ ...f, [field]: url }));
     } catch (er) {
       setError(er.message);
     } finally {
@@ -720,7 +750,7 @@ function FeaturedAdmin() {
           <div>
             <h3 className="section-title">Featured projects</h3>
             <p className="note small">
-              Banners in the carousel under the collections on the home page. {showing === 0 ? 'None showing, so the section is hidden.' : showing === 1 ? 'One showing: it stays still.' : `${showing} showing: they slide every 6 seconds.`}
+              Banners in the carousel above the collections on the home page. {showing === 0 ? 'None showing, so the section is hidden.' : showing === 1 ? 'One showing: it stays still.' : `${showing} showing: they slide every 6 seconds.`}
             </p>
           </div>
           {!form && (
@@ -735,24 +765,26 @@ function FeaturedAdmin() {
         {form && (
           <form className="stack feat-form" onSubmit={save}>
             <h4 className="section-title">{form.id ? 'Edit banner' : 'New banner'}</h4>
-            <div className="field">
-              <span className="label">Image (3:1, 1500 × 500 recommended)</span>
-              {form.image ? (
-                <div className="feat-admin-preview">
-                  <Img src={form.image} alt="" />
-                </div>
-              ) : (
-                <div className="feat-admin-preview empty note small">No image yet</div>
-              )}
-              <div className="row wrap gap-s">
-                <label className="btn ghost small-btn">
-                  {progress !== null ? `Uploading ${Math.round(progress * 100)}%` : form.image ? 'Replace image' : 'Upload image'}
-                  <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={pickImage} disabled={progress !== null} />
-                </label>
-                <span className="note small">PNG, JPG, WebP or GIF up to 5 MB, or paste a link:</span>
-              </div>
-              <input className="input" value={form.image} onChange={set('image')} placeholder="https://…/banner.png" />
-            </div>
+            <FeatImageField
+              label="Image (light mode, and dark mode too if you add no dark image)"
+              hint="3:1, 1500 × 500 recommended."
+              value={form.image}
+              onChange={(v) => setForm({ ...form, image: v })}
+              onPick={(e) => pickImage(e, 'image')}
+              progress={progress?.field === 'image' ? progress.pct : null}
+              busy={progress !== null}
+            />
+            <FeatImageField
+              label="Dark mode image (optional)"
+              hint="Same size. Leave empty to use the image above in both themes."
+              value={form.imageDark}
+              onChange={(v) => setForm({ ...form, imageDark: v })}
+              onPick={(e) => pickImage(e, 'imageDark')}
+              progress={progress?.field === 'imageDark' ? progress.pct : null}
+              busy={progress !== null}
+              dark
+              removable
+            />
             <div className="grid2">
               <label className="field">
                 <span className="label">Project name</span>
@@ -810,8 +842,15 @@ function FeaturedAdmin() {
           const [cls, label] = FEAT_STATE[b.state] ?? ['ended', b.state];
           return (
             <div key={b.id} className="feat-admin-row">
-              <div className="feat-admin-thumb">
-                <Img src={b.image} alt="" loading="lazy" />
+              <div className="stack tight">
+                <div className="feat-admin-thumb">
+                  <Img src={b.image} alt="" loading="lazy" />
+                </div>
+                {b.imageDark && (
+                  <div className="feat-admin-thumb dark" title="Dark mode image">
+                    <Img src={b.imageDark} alt="" loading="lazy" />
+                  </div>
+                )}
               </div>
               <div className="stack tight feat-admin-info">
                 <div className="row wrap gap-s">
@@ -838,7 +877,7 @@ function FeaturedAdmin() {
                     className="link-btn small"
                     disabled={busy}
                     onClick={() => {
-                      setForm({ id: b.id, title: b.title, body: b.body, image: b.image, link: b.link, button: b.button, showText: b.showText, active: b.active, startsAt: toLocalInput(b.startsAt), endsAt: toLocalInput(b.endsAt) });
+                      setForm({ id: b.id, title: b.title, body: b.body, image: b.image, imageDark: b.imageDark, link: b.link, button: b.button, showText: b.showText, active: b.active, startsAt: toLocalInput(b.startsAt), endsAt: toLocalInput(b.endsAt) });
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                   >

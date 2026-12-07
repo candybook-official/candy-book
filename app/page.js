@@ -33,10 +33,6 @@ export default async function Home() {
             <a className="btn ghost" href="/wallet">Open your wallet</a>
           </div>
         </section>
-        <section className="stack explore">
-          <h2 className="section-title big">Collections</h2>
-          <ExploreGrid />
-        </section>
         {featured.length > 0 && (
           <section className="stack home-featured" aria-labelledby="featured-title">
             <h2 className="section-title big" id="featured-title">
@@ -45,6 +41,10 @@ export default async function Home() {
             <FeaturedCarousel items={featured} />
           </section>
         )}
+        <section className="stack explore">
+          <h2 className="section-title big">Collections</h2>
+          <ExploreGrid />
+        </section>
         <HomeSections stats={stats} daoHref={daoUrl()} />
       </main>
       <SiteFooter />

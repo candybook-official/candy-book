@@ -1,8 +1,8 @@
 // The docs live on their own host when NEXT_PUBLIC_DOCS_URL is set.
 const DOCS_HREF = process.env.NEXT_PUBLIC_DOCS_URL || '/docs';
 
-// The home page below the collections: what Candybook is, how it works for creators and collectors, why use
-// it, what $CANDYBOOK does, the platform's numbers so far, common questions and a last call to launch.
+// The home page below the collections: what Candybook is, why use it, what $CANDYBOOK does, the platform's
+// numbers so far, common questions and a last call to launch.
 // Fee figures come from the live settings (`stats.fees`), so they follow /admin > Settings.
 
 const fmt = (n) => Number(n).toLocaleString('en-US');
@@ -94,53 +94,6 @@ export default function HomeSections({ stats, daoHref }) {
             <h3>Trade</h3>
             <p className="note small">List, buy, make offers and sweep floors on the marketplace. Royalties are always paid to creators.</p>
           </a>
-        </div>
-      </section>
-
-      <section className="home-block" id="how-it-works">
-        <span className="home-kicker">How it works</span>
-        <h2 className="home-h2">Four steps either way</h2>
-        <div className="home-how">
-          <div className="card home-flow">
-            <h3 className="home-h3">For creators</h3>
-            <ol className="home-steps">
-              <li>
-                <strong>Add the details.</strong> Name, NFT standard, price or bonding curve, up to 10 mint phases, royalty and payout wallets.
-              </li>
-              <li>
-                <strong>Upload a zip.</strong> Your images and metadata in one file; Candybook checks it before you pay.
-              </li>
-              <li>
-                <strong>Review and pay.</strong> A SOL deposit for storage and rent, and a launch fee of {f ? `$${fmt(f.launchUsd)}` : 'a few dollars'} in $CANDYBOOK.
-              </li>
-              <li>
-                <strong>Go live.</strong> Candybook deploys everything on chain. Follow it, airdrop, reveal and get paid from your Dashboard.
-              </li>
-            </ol>
-            <a className="btn primary" href="/create">
-              Launch a collection
-            </a>
-          </div>
-          <div className="card home-flow">
-            <h3 className="home-h3">For collectors</h3>
-            <ol className="home-steps">
-              <li>
-                <strong>Sign in.</strong> With X, email or any Solana wallet. X and email give you a wallet automatically.
-              </li>
-              <li>
-                <strong>Find a drop.</strong> Browse live collections, check rarity and traits, and look for the Protected and verified badges.
-              </li>
-              <li>
-                <strong>Mint.</strong> Up to 10 at once. Short of $CANDYBOOK? Candybook swaps a little SOL for exactly what you need in the same flow.
-              </li>
-              <li>
-                <strong>Trade or sell back.</strong> List on the marketplace any time, or sell bonding-curve NFTs straight back to the pool.
-              </li>
-            </ol>
-            <a className="btn ghost" href="/market">
-              Open the marketplace
-            </a>
-          </div>
         </div>
       </section>
 
@@ -268,7 +221,7 @@ export default function HomeSections({ stats, daoHref }) {
 
       <section className="home-cta">
         <h2 className="home-h2">Got a collection in a folder somewhere?</h2>
-        <p className="home-lead">Turn it into a live mint today. No code, no Candy Machine setup, no stress.</p>
+        <p className="home-lead">Turn it into a live mint today. No code, no stress.</p>
         <div className="row wrap gap-s">
           <a className="btn primary" href="/create">
             Launch a collection

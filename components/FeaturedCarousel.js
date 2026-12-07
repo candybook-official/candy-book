@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Img from './Img';
 
-// Featured projects on the home page (managed in /admin > Featured). One banner sits still; two or more
+// Featured projects on the home page, above the collections (managed in /admin > Featured). One banner sits still; two or more
 // slide every 6 seconds, pause while hovered or focused, and can be swiped, stepped with the arrows or
 // picked with the dots. Nothing moves on its own for visitors who ask for reduced motion.
 
@@ -29,8 +29,10 @@ function Slide({ b, index, total, current, eager }) {
       aria-hidden={hidden || undefined}
       inert={hidden || undefined}
     >
-      <div className="feat-media">
-        <Img src={b.image} alt={b.title} loading={eager ? 'eager' : 'lazy'} draggable={false} />
+      {/* with a dark mode image, the theme picks which one shows (the hidden one isn't downloaded) */}
+      <div className={`feat-media${b.imageDark ? ' has-dark' : ''}`}>
+        <Img className="feat-img-light" src={b.image} alt={b.title} loading={eager ? 'eager' : 'lazy'} draggable={false} />
+        {b.imageDark && <Img className="feat-img-dark" src={b.imageDark} alt={b.title} loading={eager ? 'eager' : 'lazy'} draggable={false} />}
       </div>
       <div className="feat-over">
         {b.showText && (
