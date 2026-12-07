@@ -20,6 +20,7 @@ const TABS = [
   ['launches', 'Launches'],
   ['logs', 'Logs'],
   ['api', 'API'],
+  ['dao', 'DAO'],
   ['settings', 'Settings'],
   ['history', 'Admin history'],
 ];
@@ -624,6 +625,234 @@ function Settings() {
 }
 
 /** Coming soon / live switch, and previewing the full site in this browser while it's coming soon. */
+const DAO_PHASE = {
+  pending: ['upcoming', 'In review'],
+  active: ['live', 'Voting'],
+  passed: ['live', 'Passed'],
+  failed: ['ended', 'Did not pass'],
+  'no-quorum': ['ended', 'No quorum'],
+  rejected: ['ended', 'Rejected'],
+  cancelled: ['ended', 'Cancelled'],
+  executed: ['live', 'Done'],
+};
+
+/**
+ * DAO (dao.candybook.fun): which collection votes, the treasury multisig, quorum and who may propose,
+ * holder perks, the Discord webhook; and the proposal queue (open for voting / reject / cancel / mark
+ * a passed proposal done, with the treasury payment).
+ */
+function DaoAdmin() {
+  const api = useApi();
+  const [data, setData] = useState(null);
+  const [form, setForm] = useState(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [act, setAct] = useState(null); // { id, action, note, tx }
+  const load = useCallback(
+    () =>
+      api('/api/admin/dao')
+        .then((d) => {
+          setData(d);
+          setForm((f) => f ?? { ...d.settings, perks: d.settings.perks.length ? d.settings.perks : [] });
+        })
+        .catch((e) => setError(e.message)),
+    [api]
+  );
+  useEffect(() => {
+    load();
+  }, [load]);
+  async function send(body, done) {
+    setBusy(true);
+    setError('');
+    setMsg('');
+    try {
+      await api('/api/admin/dao', { method: 'POST', body });
+      setMsg(done);
+      setAct(null);
+      await load();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!data || !form) return error ? <p className="error">{error}</p> : <Loader small label="Loading" />;
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
+  const setPerk = (i, k, v) => setForm({ ...form, perks: form.perks.map((p, j) => (j === i ? { ...p, [k]: v } : p)) });
+  const daoUrl = (typeof window !== 'undefined' && window.__CB?.daoUrl) || '/dao';
+  return (
+    <div className="stack">
+      <div className="card stack">
+        <div className="row between wrap gap-s">
+          <h3 className="section-title">DAO settings</h3>
+          <a className="btn ghost small-btn" href={daoUrl} target="_blank" rel="noopener noreferrer">
+            Open the DAO
+          </a>
+        </div>
+        <label className="field">
+          <span className="label">Collection that votes</span>
+          <select className="input" value={form.collectionId} onChange={set('collectionId')}>
+            <option value="">Not set (the DAO shows “coming soon”)</option>
+            {data.collections.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} ({c.slug})
+              </option>
+            ))}
+          </select>
+          <span className="note small">Holders of this collection vote. Rarer NFTs count more: top 1% ×5, top 10% ×3, top 30% ×2, the rest ×1.</span>
+        </label>
+        <div className="grid2">
+          <label className="field">
+            <span className="label">Treasury address</span>
+            <input className="input mono" value={form.treasury} onChange={set('treasury')} placeholder="The multisig vault address" />
+            <span className="note small">Shown with its balance on the DAO. Use a multisig (e.g. Squads) so no single key can move it.</span>
+          </label>
+          <label className="field">
+            <span className="label">Treasury link (optional)</span>
+            <input className="input" value={form.treasuryUrl} onChange={set('treasuryUrl')} placeholder="https://app.squads.so/…" />
+            <span className="note small">Where holders can see the multisig itself.</span>
+          </label>
+          <label className="field">
+            <span className="label">Quorum (% of all voting power)</span>
+            <input className="input" type="number" min="1" max="100" value={form.quorumPct} onChange={set('quorumPct')} />
+            <span className="note small">A vote only counts if at least this much of the power votes (Abstain included).</span>
+          </label>
+          <label className="field">
+            <span className="label">NFTs needed to propose</span>
+            <input className="input" type="number" min="1" max="1000" value={form.proposeMin} onChange={set('proposeMin')} />
+          </label>
+        </div>
+        <label className="row gap-s">
+          <input type="checkbox" checked={form.review} onChange={set('review')} />
+          <span>Review proposals before they go to a vote (recommended: blocks spam)</span>
+        </label>
+        <label className="field">
+          <span className="label">Discord webhook (optional)</span>
+          <input className="input mono" value={form.discord} onChange={set('discord')} placeholder="https://discord.com/api/webhooks/…" />
+          <span className="note small">Posts when a vote opens and when it closes, with the result.</span>
+        </label>
+        <div className="stack tight">
+          <span className="label">Holder perks</span>
+          <span className="note small">Links only holders see on the DAO (a private Discord invite, early access, an allowlist form…).</span>
+          {form.perks.map((p, i) => (
+            <div key={i} className="row wrap gap-s">
+              <input className="input" style={{ flex: '1 1 160px' }} value={p.title} onChange={(e) => setPerk(i, 'title', e.target.value)} placeholder="Title" maxLength={60} />
+              <input className="input" style={{ flex: '2 1 220px' }} value={p.url} onChange={(e) => setPerk(i, 'url', e.target.value)} placeholder="https://" />
+              <input className="input" style={{ flex: '2 1 220px' }} value={p.note} onChange={(e) => setPerk(i, 'note', e.target.value)} placeholder="Short note (optional)" maxLength={160} />
+              <button type="button" className="link-btn small" onClick={() => setForm({ ...form, perks: form.perks.filter((_, j) => j !== i) })}>
+                Remove
+              </button>
+            </div>
+          ))}
+          {form.perks.length < 12 && (
+            <button type="button" className="btn ghost small-btn fit" onClick={() => setForm({ ...form, perks: [...form.perks, { title: '', url: '', note: '' }] })}>
+              Add a perk
+            </button>
+          )}
+        </div>
+        <div className="row wrap gap-s">
+          <button
+            type="button"
+            className="btn primary"
+            disabled={busy}
+            onClick={() =>
+              send(
+                {
+                  action: 'settings',
+                  values: {
+                    collectionId: form.collectionId,
+                    treasury: form.treasury,
+                    treasuryUrl: form.treasuryUrl,
+                    quorumPct: form.quorumPct,
+                    proposeMin: form.proposeMin,
+                    review: form.review,
+                    discord: form.discord,
+                    perks: form.perks,
+                  },
+                },
+                'Saved.'
+              )
+            }
+          >
+            Save DAO settings
+          </button>
+        </div>
+      </div>
+
+      <div className="card stack">
+        <h3 className="section-title">Proposals</h3>
+        {!data.proposals.length && <p className="note">No proposals yet.</p>}
+        {data.proposals.map((p) => {
+          const [cls, label] = DAO_PHASE[p.phase] ?? ['ended', p.phase];
+          return (
+            <div key={p.id} className="dao-admin-row stack tight">
+              <div className="row between wrap gap-s">
+                <a href={`${daoUrl}/p/${p.id}`} target="_blank" rel="noopener noreferrer">
+                  <strong>
+                    #{p.id} {p.title}
+                  </strong>
+                </a>
+                <span className={`status-chip ${cls}`}>{label}</span>
+              </div>
+              <span className="note small">
+                by {short(p.author)} · {p.durationHours / 24} day vote{p.ask ? ` · asks ${p.ask.amount} ${p.ask.token === 'SOL' ? 'SOL' : '$' + (window.__CB?.symbol || 'CANDYBOOK')} to ${short(p.ask.to)}` : ''}
+                {p.phase !== 'pending' && ` · ${p.tally.voters} voters · ${p.tally.voted}/${p.tally.total} power`}
+              </span>
+              {p.excerpt && <span className="note small">{p.excerpt}</span>}
+              <div className="row wrap gap-s">
+                {p.phase === 'pending' && (
+                  <>
+                    <button type="button" className="btn primary small-btn" disabled={busy} onClick={() => send({ action: 'open', id: p.id }, `#${p.id} is open for voting.`)}>
+                      Open for voting
+                    </button>
+                    <button type="button" className="btn ghost small-btn" disabled={busy} onClick={() => setAct({ id: p.id, action: 'reject', note: '' })}>
+                      Reject
+                    </button>
+                  </>
+                )}
+                {['pending', 'active'].includes(p.phase) && (
+                  <button type="button" className="link-btn small" disabled={busy} onClick={() => setAct({ id: p.id, action: 'cancel', note: '' })}>
+                    Cancel
+                  </button>
+                )}
+                {p.phase === 'passed' && (
+                  <button type="button" className="btn ghost small-btn" disabled={busy} onClick={() => setAct({ id: p.id, action: 'executed', tx: '' })}>
+                    Mark done
+                  </button>
+                )}
+                {p.executedTx && (
+                  <a className="note small" href={`https://solscan.io/tx/${p.executedTx}`} target="_blank" rel="noopener noreferrer">
+                    Payment ↗
+                  </a>
+                )}
+              </div>
+              {act?.id === p.id && (
+                <div className="row wrap gap-s">
+                  {act.action === 'executed' ? (
+                    <input className="input mono" style={{ flex: '1 1 320px' }} value={act.tx} onChange={(e) => setAct({ ...act, tx: e.target.value })} placeholder="Treasury payment transaction (optional)" />
+                  ) : (
+                    <input className="input" style={{ flex: '1 1 320px' }} value={act.note} onChange={(e) => setAct({ ...act, note: e.target.value })} placeholder="Reason (shown to the author)" maxLength={300} />
+                  )}
+                  <button type="button" className="btn primary small-btn" disabled={busy} onClick={() => send({ action: act.action, id: p.id, note: act.note, tx: act.tx }, 'Done.')}>
+                    {act.action === 'executed' ? 'Mark done' : act.action === 'reject' ? 'Reject' : 'Cancel the proposal'}
+                  </button>
+                  <button type="button" className="link-btn small" onClick={() => setAct(null)}>
+                    Never mind
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+        <p className="note small">Comments can be hidden from the proposal page itself (signed in as an admin).</p>
+      </div>
+      {msg && <p className="note">{msg}</p>}
+      {error && <p className="error">{error}</p>}
+    </div>
+  );
+}
+
 function SiteMode() {
   const api = useApi();
   const [data, setData] = useState(null);
@@ -1129,6 +1358,7 @@ export default function AdminPanel() {
       {tab === 'launches' && <Launches />}
       {tab === 'logs' && <Logs />}
       {tab === 'api' && <ApiAdmin />}
+      {tab === 'dao' && <DaoAdmin />}
       {tab === 'settings' && <Settings />}
       {tab === 'history' && <History />}
     </div>

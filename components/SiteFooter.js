@@ -43,7 +43,10 @@ function TelegramIcon() {
   );
 }
 
-export default function SiteFooter() {
+/** `base` (the main site's address) makes the links absolute, for pages on another host such as the DAO. */
+export default function SiteFooter({ base = '' }) {
+  const at = (href) => (base && href.startsWith('/') ? `${base}${href}` : href);
+  const menu = [...MENU, { href: runtime.daoUrl || '/dao', label: 'DAO' }];
   const x = runtime.xUrl;
   const discord = runtime.discordUrl;
   const telegram = runtime.telegramUrl;
@@ -54,7 +57,7 @@ export default function SiteFooter() {
       <div className="footer-candy" aria-hidden="true" />
       <div className="footer-inner">
         <div className="footer-brand">
-          <a href="/" className="brand" aria-label="Candybook home">
+          <a href={at('/')} className="brand" aria-label="Candybook home">
             <Mark width={64} title="Candybook" />
             <span className="wordmark small">
               candy<span className="accent">book</span>
@@ -85,8 +88,8 @@ export default function SiteFooter() {
           <span className="footer-head">Menu</span>
           {/* desktop: two columns of four; phones: one list */}
           <div className="footer-links">
-            {MENU.map((l) => (
-              <a key={l.href} href={l.href}>
+            {menu.map((l) => (
+              <a key={l.href} href={at(l.href)}>
                 {l.label}
               </a>
             ))}
@@ -95,7 +98,7 @@ export default function SiteFooter() {
         <nav className="footer-col" aria-label="Legal">
           <span className="footer-head">Legal</span>
           {LEGAL.map((l) => (
-            <a key={l.href} href={l.href}>
+            <a key={l.href} href={at(l.href)}>
               {l.label}
             </a>
           ))}

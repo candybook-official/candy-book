@@ -11,6 +11,7 @@ function load() {
     xUrl: fromEnv('X_URL') || fromEnv('NEXT_PUBLIC_X_URL'),
     discordUrl: fromEnv('DISCORD_URL') || fromEnv('NEXT_PUBLIC_DISCORD_URL'),
     telegramUrl: fromEnv('TELEGRAM_URL') || fromEnv('NEXT_PUBLIC_TELEGRAM_URL'),
+    daoUrl: (fromEnv('DAO_URL') || `${(fromEnv('NEXT_PUBLIC_SITE_URL') || 'http://localhost:3000').replace(/\/+$/, '')}/dao`).replace(/\/+$/, ''),
   };
 }
 

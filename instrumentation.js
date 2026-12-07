@@ -10,4 +10,7 @@ export async function register() {
   // Watches the token's market cap and spots graduation (pump.fun → PumpSwap); admins can stop it.
   const { ensureTokenMonitor } = await import('./lib/token-market');
   ensureTokenMonitor();
+  // DAO: posts new and closed votes to the DAO Discord webhook (when one is set in /admin > DAO).
+  const { ensureDaoWorker } = await import('./lib/dao');
+  ensureDaoWorker();
 }

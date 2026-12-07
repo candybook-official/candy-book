@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { usePrivy } from '@privy-io/react-auth';
-import { useCreateWallet, useSignTransaction, useWallets } from '@privy-io/react-auth/solana';
+import { useCreateWallet, useSignMessage, useSignTransaction, useWallets } from '@privy-io/react-auth/solana';
 import { runtimeSymbol } from './runtime';
 
 // Shared client helpers for the launchpad pages: API calls with the Privy token, wallet signing,
@@ -63,6 +63,25 @@ export function useSigner(walletAddress) {
         ...(isPrivyWallet ? { options: { uiOptions: { showWalletUIs: false } } } : {}),
       });
       return bytesToB64(signedTransaction);
+    } catch (e) {
+      throw signError(e);
+    }
+  };
+}
+
+/** Signs a text message with the user's account wallet (no transaction, no fee). Returns the base58 signature. */
+export function useMessageSigner(walletAddress) {
+  const { wallets } = useWallets();
+  const { signMessage } = useSignMessage();
+  return async (text) => {
+    const wallet = wallets.find((w) => w.address === walletAddress);
+    if (!wallet) {
+      throw new Error(wallets.length ? "Your account wallet isn't connected. Reconnect it and try again." : 'No Solana wallet connected. Sign in again.');
+    }
+    try {
+      const { signature } = await signMessage({ message: new TextEncoder().encode(text), wallet });
+      const bs58 = (await import('bs58')).default;
+      return bs58.encode(signature);
     } catch (e) {
       throw signError(e);
     }

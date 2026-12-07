@@ -275,6 +275,45 @@ n = NFTs bought on the curve and still in circulation`}</Code>
   );
 }
 
+function Dao() {
+  return (
+    <>
+      <p className="lead">Holders of the DAO collection decide together what the community and its treasury do next.</p>
+      <h2>Who can vote</h2>
+      <p>Anyone holding an NFT from the DAO collection. NFTs you have listed on the Candybook marketplace still count for you.</p>
+      <h2>Voting power</h2>
+      <p>Each NFT is worth votes by its rarity rank in the collection:</p>
+      <ul>
+        <li>Top 1%: 5 votes</li>
+        <li>Top 10%: 3 votes</li>
+        <li>Top 30%: 2 votes</li>
+        <li>Everyone else: 1 vote</li>
+      </ul>
+      <p>Power is fixed by a snapshot when a vote opens. Buying, selling or moving NFTs afterwards doesn&apos;t change that vote.</p>
+      <h2>Voting is free</h2>
+      <p>
+        You vote by signing a short message with your wallet. It isn&apos;t a transaction and costs nothing. You can change your vote until it closes. Every vote is shown with its signed
+        message, so anyone can check it.
+      </p>
+      <h2>Proposals</h2>
+      <ul>
+        <li>Holders with the minimum number of NFTs can propose: a yes/no question or a choice of up to 6 options. Abstain is always included.</li>
+        <li>A proposal can ask the treasury to pay an amount in SOL or $CANDYBOOK to a wallet.</li>
+        <li>The team checks new proposals for spam before voting opens. Votes run from 1 to 14 days.</li>
+      </ul>
+      <h2>Passing</h2>
+      <p>
+        A vote needs a quorum: enough of all snapshot votes taking part (Abstain counts toward it). A yes/no vote passes when For beats Against; a choice vote passes when one option
+        has the most votes on its own.
+      </p>
+      <h2>Delegation</h2>
+      <p>You can hand your votes to another wallet from My DAO, and take them back at any time. It applies from the next vote that opens.</p>
+      <h2>Treasury</h2>
+      <p>The treasury is a multisig wallet. Payments go out only for proposals that passed, and each one is linked on its proposal and on the Treasury page.</p>
+    </>
+  );
+}
+
 // ── Collectors ──
 
 function Marketplace() {
@@ -658,6 +697,7 @@ export const DOCS = [
   { slug: 'minting', group: 'Collectors', title: 'Minting and rarity', description: 'How minting works on Candybook, and how rarity is ranked.', Body: Minting },
   { slug: 'marketplace', group: 'Collectors', title: 'Marketplace', description: 'List, buy, offers, collection offers, sweeps and royalties.', Body: Marketplace },
   { slug: 'pool', group: 'Collectors', title: 'Bonding curve and pool', description: 'How curve prices work and how selling back to the pool works.', Body: Pool },
+  { slug: 'dao', group: 'Collectors', title: 'DAO', description: 'How the holder DAO works: voting power, free signature votes, proposals, delegation and the treasury.', Body: Dao },
   { slug: 'api', group: 'API', title: 'API overview', description: 'Authentication, plans, rate limits, errors and abuse protection.', Body: ApiOverview },
   { slug: 'api/trading', group: 'API', title: 'Trading through the API', description: 'Build, sign and submit marketplace trades from a bot.', Body: ApiTrading },
   { slug: 'api/reference', group: 'API', title: 'API reference', description: 'Every Candybook API endpoint, with parameters and examples.', Body: ApiReference },
