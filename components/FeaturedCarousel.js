@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Img from './Img';
 
-// Featured projects on the home page and /collections (managed in /admin > Featured). One banner sits
-// still; two or more slide every 6 seconds, pause while hovered or focused, and can be swiped, stepped with
-// the arrows or picked with the dots. Nothing moves on its own for visitors who ask for reduced motion.
-// The picture itself opens the banner's link; on phones the button is hidden and the picture runs edge to edge.
+// Featured projects on the home page (managed in /admin > Featured). One banner sits still; two or more
+// slide every 6 seconds, pause while hovered or focused, and can be swiped, stepped with the arrows or
+// picked with the dots. Nothing moves on its own for visitors who ask for reduced motion.
+// The picture itself opens the banner's link too, as well as the button over it.
 
 const EVERY_MS = 6000;
 
@@ -30,8 +30,8 @@ function Slide({ b, index, total, current, eager }) {
       aria-hidden={hidden || undefined}
       inert={hidden || undefined}
     >
-      {/* the whole picture opens the link too (on phones it's the only way: the button is hidden there).
-          With a dark mode image, the theme picks which one shows (the hidden one isn't downloaded). */}
+      {/* the whole picture opens the link too. With a dark mode image, the theme picks which one shows
+          (the hidden one isn't downloaded). */}
       <a
         className={`feat-media${b.imageDark ? ' has-dark' : ''}`}
         href={b.link}

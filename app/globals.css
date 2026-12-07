@@ -5761,14 +5761,12 @@ a.dao-stat:hover {
   margin-top: 6px;
 }
 
-/* ───────────── Featured projects carousel (home: between the hero and the collections; /collections: on top) ───────────── */
+/* ───────────── Home: featured projects carousel (between the hero and the collections) ───────────── */
 
 .home-featured {
   margin-top: 48px;
 }
-.page-title + .home-featured {
-  margin-top: 8px;
-}
+
 .feat-carousel {
   position: relative;
 }
@@ -5940,30 +5938,16 @@ a.dao-stat:hover {
     transform: scaleX(1);
   }
 }
-/* phones: no button (tapping the picture opens the link), and the banner runs edge to edge so the artwork
-   is as large as the screen allows */
+/* phones: a small button stays over the artwork at the bottom left (the picture opens the link too) */
 @media (max-width: 640px) {
-  .feat-carousel {
-    margin-left: calc(-1 * clamp(16px, 4vw, 56px));
-    margin-right: calc(-1 * clamp(16px, 4vw, 56px));
-  }
-  .feat-viewport,
-  .feat-carousel.single .feat-slide {
-    border-radius: 0;
-    border-left: 0;
-    border-right: 0;
-    border-width: 3px;
-    box-shadow: none;
-  }
-  .feat-btn {
-    display: none;
+  .feat-over {
+    gap: 6px;
+    padding: 0 0 10px 12px;
+    max-width: 75%;
   }
   .feat-slide.with-text .feat-over {
     width: 75%;
     padding: 0 12px 10px;
-  }
-  .feat-slide:not(.with-text) .feat-over {
-    display: none;
   }
   .feat-title {
     font-size: 16px;
@@ -5974,6 +5958,19 @@ a.dao-stat:hover {
   }
   .feat-body {
     display: none;
+  }
+  .feat-btn {
+    min-height: 30px;
+    padding: 0 12px;
+    gap: 6px;
+    font-size: 13px;
+    border-width: 2px;
+    box-shadow: 0 2px 0 var(--outline);
+  }
+  .feat-viewport,
+  .feat-carousel.single .feat-slide {
+    border-radius: 18px;
+    border-width: 3px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -6056,14 +6053,25 @@ a.dao-stat:hover {
 .home-stats.n3 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-/* phones: every number on one row (two rows of two when there are four) */
+/* phones: two per row (with three, the last sits centred underneath) */
 @media (max-width: 640px) {
   .home-stats {
-    gap: 8px;
+    gap: 10px;
     margin-top: 40px;
   }
+  .home-stats.n3,
   .home-stats.n4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* three: two on top, the last one centred underneath at the same width */
+  .home-stats.n3 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .home-stats.n3 .home-stat {
+    grid-column: span 2;
+  }
+  .home-stats.n3 .home-stat:nth-child(3) {
+    grid-column: 2 / span 2;
   }
   .home-stat {
     padding: 12px 6px;

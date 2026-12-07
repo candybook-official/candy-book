@@ -1,6 +1,6 @@
 import FeaturedCarousel from './FeaturedCarousel';
 
-/** The "Featured projects" block (home page and /collections). Renders nothing when no banner is showing. */
+/** The "Featured projects" block on the home page. Renders nothing when no banner is showing. */
 export default function FeaturedSection({ items }) {
   if (!items?.length) return null;
   return (
