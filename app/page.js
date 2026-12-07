@@ -4,7 +4,7 @@ import SiteFooter from '../components/SiteFooter';
 import Mark from '../components/Mark';
 import ExploreGrid from '../components/ExploreGrid';
 import TokenBox from '../components/TokenBox';
-import FeaturedCarousel from '../components/FeaturedCarousel';
+import FeaturedSection from '../components/FeaturedSection';
 import HomeSections from '../components/HomeSections';
 import { daoUrl, tokenCa } from '../lib/config';
 import { liveFeatured } from '../lib/featured';
@@ -30,17 +30,10 @@ export default async function Home() {
           <TokenBox ca={tokenCa} />
           <div className="row">
             <a className="btn primary" href="/create">Launch a collection</a>
-            <a className="btn ghost" href="/wallet">Open your wallet</a>
+            <a className="btn ghost" href="/collections">Explore collections</a>
           </div>
         </section>
-        {featured.length > 0 && (
-          <section className="stack home-featured" aria-labelledby="featured-title">
-            <h2 className="section-title big" id="featured-title">
-              Featured projects
-            </h2>
-            <FeaturedCarousel items={featured} />
-          </section>
-        )}
+        <FeaturedSection items={featured} />
         <section className="stack explore">
           <h2 className="section-title big">Collections</h2>
           <ExploreGrid />

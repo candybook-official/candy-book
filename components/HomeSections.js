@@ -76,21 +76,21 @@ export default function HomeSections({ stats, daoHref }) {
           </p>
         </div>
         <div className="home-pillars">
-          <a className="card home-pillar" href="/create">
+          <div className="card home-pillar">
             <Icon d={I.rocket} bg="#FF8FC2" />
             <h3>Launch</h3>
             <p className="note small">Upload one zip. Candybook stores your art forever on Arweave, deploys the collection and puts your mint page live.</p>
-          </a>
-          <a className="card home-pillar" href="/">
+          </div>
+          <div className="card home-pillar">
             <Icon d={I.candy} bg="#7FE3C4" />
             <h3>Collect</h3>
             <p className="note small">Mint at a fixed price or on a bonding curve, pick the exact NFT where the creator allows it, and see every NFT&apos;s rarity.</p>
-          </a>
-          <a className="card home-pillar" href="/market">
+          </div>
+          <div className="card home-pillar">
             <Icon d={I.swap} bg="#B9A6FF" />
             <h3>Trade</h3>
             <p className="note small">List, buy, make offers and sweep floors on the marketplace. Royalties are always paid to creators.</p>
-          </a>
+          </div>
         </div>
       </section>
 

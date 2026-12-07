@@ -53,15 +53,19 @@ export function CollectionCard({ c, href }) {
   );
 }
 
-export default function ExploreGrid() {
+/**
+ * `perPage` fixes the page size (no size picker) and lists everything in one order, featured first:
+ * the /collections page uses 20.
+ */
+export default function ExploreGrid({ perPage = null }) {
   const top = useRef(null);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(24);
+  const [limit, setLimit] = useState(perPage ?? 24);
   useEffect(() => {
     let live = true;
-    fetch(`/api/explore?page=${page}&limit=${limit}`, { cache: 'no-store' })
+    fetch(`/api/explore?page=${page}&limit=${limit}${perPage ? '&flat=1' : ''}`, { cache: 'no-store' })
       .then(async (r) => {
         const d = await r.json();
         if (!r.ok) throw new Error(d.error || 'Could not load collections');
@@ -71,7 +75,7 @@ export default function ExploreGrid() {
     return () => {
       live = false;
     };
-  }, [page, limit]);
+  }, [page, limit, perPage]);
   if (error) return <p className="error">{error}</p>;
   if (!data) return <Loader label="Loading collections" />;
   const { featured, collections: rest } = data;
@@ -103,10 +107,14 @@ export default function ExploreGrid() {
         }}
         limit={limit}
         total={data.total}
-        onLimit={(n) => {
-          setLimit(n);
-          setPage(1);
-        }}
+        onLimit={
+          perPage
+            ? undefined
+            : (n) => {
+                setLimit(n);
+                setPage(1);
+              }
+        }
       />
     </div>
   );

@@ -5761,10 +5761,13 @@ a.dao-stat:hover {
   margin-top: 6px;
 }
 
-/* ───────────── Home: featured projects carousel (between the hero and the collections) ───────────── */
+/* ───────────── Featured projects carousel (home: between the hero and the collections; /collections: on top) ───────────── */
 
 .home-featured {
   margin-top: 48px;
+}
+.page-title + .home-featured {
+  margin-top: 8px;
 }
 .feat-carousel {
   position: relative;
@@ -5795,6 +5798,8 @@ a.dao-stat:hover {
   background: var(--surface);
 }
 .feat-media {
+  display: block;
+  cursor: pointer;
   aspect-ratio: 3 / 1;
   background: linear-gradient(135deg, #FFD3E6, #D9C8FF);
 }
@@ -5826,6 +5831,10 @@ a.dao-stat:hover {
   gap: 12px;
   padding: 0 0 clamp(18px, 3vw, 34px) clamp(18px, 3.4vw, 44px);
   max-width: 62%;
+  pointer-events: none; /* clicks on the text reach the picture's link; the button takes its own */
+}
+.feat-over .feat-btn {
+  pointer-events: auto;
 }
 .feat-slide.with-text .feat-over {
   top: 0;
@@ -5931,45 +5940,40 @@ a.dao-stat:hover {
     transform: scaleX(1);
   }
 }
-/* phones: the text and button sit under the picture, so they never cover the artwork */
+/* phones: no button (tapping the picture opens the link), and the banner runs edge to edge so the artwork
+   is as large as the screen allows */
 @media (max-width: 640px) {
-  /* every slide is as tall as the tallest one, so the text and button are centred in what's left */
-  .feat-slide {
-    display: flex;
-    flex-direction: column;
-  }
-  .feat-over,
-  .feat-slide.with-text .feat-over {
-    position: static;
-    flex: 1;
-    justify-content: center;
-    width: auto;
-    max-width: none;
-    padding: 14px 16px 16px;
-    background: none;
-    gap: 8px;
-  }
-  .feat-title,
-  .feat-body {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow: hidden;
-  }
-  .feat-text {
-    color: var(--text);
-    text-shadow: none;
+  .feat-carousel {
+    margin-left: calc(-1 * clamp(16px, 4vw, 56px));
+    margin-right: calc(-1 * clamp(16px, 4vw, 56px));
   }
   .feat-viewport,
   .feat-carousel.single .feat-slide {
-    border-radius: 22px;
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    border-width: 3px;
+    box-shadow: none;
   }
   .feat-btn {
-    align-self: flex-start;
-    min-height: 40px;
-    padding: 0 18px;
-    font-size: 15px;
-    box-shadow: 0 3px 0 var(--outline);
+    display: none;
+  }
+  .feat-slide.with-text .feat-over {
+    width: 75%;
+    padding: 0 12px 10px;
+  }
+  .feat-slide:not(.with-text) .feat-over {
+    display: none;
+  }
+  .feat-title {
+    font-size: 16px;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    overflow: hidden;
+  }
+  .feat-body {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Img from './Img';
 
-// Featured projects on the home page, above the collections (managed in /admin > Featured). One banner sits still; two or more
-// slide every 6 seconds, pause while hovered or focused, and can be swiped, stepped with the arrows or
-// picked with the dots. Nothing moves on its own for visitors who ask for reduced motion.
+// Featured projects on the home page and /collections (managed in /admin > Featured). One banner sits
+// still; two or more slide every 6 seconds, pause while hovered or focused, and can be swiped, stepped with
+// the arrows or picked with the dots. Nothing moves on its own for visitors who ask for reduced motion.
+// The picture itself opens the banner's link; on phones the button is hidden and the picture runs edge to edge.
 
 const EVERY_MS = 6000;
 
@@ -29,11 +30,19 @@ function Slide({ b, index, total, current, eager }) {
       aria-hidden={hidden || undefined}
       inert={hidden || undefined}
     >
-      {/* with a dark mode image, the theme picks which one shows (the hidden one isn't downloaded) */}
-      <div className={`feat-media${b.imageDark ? ' has-dark' : ''}`}>
-        <Img className="feat-img-light" src={b.image} alt={b.title} loading={eager ? 'eager' : 'lazy'} draggable={false} />
-        {b.imageDark && <Img className="feat-img-dark" src={b.imageDark} alt={b.title} loading={eager ? 'eager' : 'lazy'} draggable={false} />}
-      </div>
+      {/* the whole picture opens the link too (on phones it's the only way: the button is hidden there).
+          With a dark mode image, the theme picks which one shows (the hidden one isn't downloaded). */}
+      <a
+        className={`feat-media${b.imageDark ? ' has-dark' : ''}`}
+        href={b.link}
+        onClick={() => click(b.id)}
+        {...(b.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+        aria-label={`${b.title}: ${b.button}`}
+        draggable={false}
+      >
+        <Img className="feat-img-light" src={b.image} alt="" loading={eager ? 'eager' : 'lazy'} draggable={false} />
+        {b.imageDark && <Img className="feat-img-dark" src={b.imageDark} alt="" loading={eager ? 'eager' : 'lazy'} draggable={false} />}
+      </a>
       <div className="feat-over">
         {b.showText && (
           <div className="feat-text">
@@ -62,6 +71,7 @@ export default function FeaturedCarousel({ items }) {
   const [paused, setPaused] = useState(false);
   const [still, setStill] = useState(false); // reduced motion
   const drag = useRef(null);
+  const swiped = useRef(false);
   const go = useCallback((n) => setI(((n % total) + total) % total), [total]);
 
   useEffect(() => {
@@ -93,13 +103,17 @@ export default function FeaturedCarousel({ items }) {
   const down = (e) => {
     if (e.pointerType === 'mouse') return;
     drag.current = { x: e.clientX, y: e.clientY };
+    swiped.current = false;
   };
   const up = (e) => {
     const d = drag.current;
     drag.current = null;
     if (!d) return;
     const dx = e.clientX - d.x;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(e.clientY - d.y)) go(i + (dx < 0 ? 1 : -1));
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(e.clientY - d.y)) {
+      swiped.current = true; // the tap that ends a swipe must not open the banner's link
+      go(i + (dx < 0 ? 1 : -1));
+    }
   };
 
   return (
@@ -117,7 +131,19 @@ export default function FeaturedCarousel({ items }) {
         if (e.key === 'ArrowLeft') go(i - 1);
       }}
     >
-      <div className="feat-viewport" onPointerDown={down} onPointerUp={up} onPointerCancel={() => (drag.current = null)}>
+      <div
+        className="feat-viewport"
+        onPointerDown={down}
+        onPointerUp={up}
+        onPointerCancel={() => (drag.current = null)}
+        onClickCapture={(e) => {
+          if (swiped.current) {
+            swiped.current = false;
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }}
+      >
         <div className="feat-track" style={{ transform: `translateX(-${i * 100}%)` }} aria-live={paused || still ? 'polite' : 'off'}>
           {items.map((b, n) => (
             <Slide key={b.id} b={b} index={n} total={total} current={n === i} eager={n === 0} />

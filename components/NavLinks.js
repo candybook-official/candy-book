@@ -11,7 +11,7 @@ export const DOCS_HREF = process.env.NEXT_PUBLIC_DOCS_URL || '/docs';
 const DASHBOARD = { href: '/dashboard', label: 'Dashboard', match: (p) => p.startsWith('/dashboard'), creators: true };
 
 const LINKS = [
-  { href: '/', label: 'Explore', match: (p) => p === '/' || p.startsWith('/c/') || p.startsWith('/nft/') },
+  { href: '/', label: 'Explore', match: (p) => p === '/' || p.startsWith('/collections') || p.startsWith('/c/') || p.startsWith('/nft/') },
   { href: '/market', label: 'Marketplace', match: (p) => p.startsWith('/market') },
   { href: '/create', label: 'Create', match: (p) => p.startsWith('/create') },
   DASHBOARD,
