@@ -11,7 +11,7 @@ const MENU = [
   { href: '/create', label: 'Create' },
   { href: '/dashboard', label: 'Dashboard', creators: true }, // creators only (see FooterMenu)
   { href: process.env.NEXT_PUBLIC_DOCS_URL || '/docs', label: 'Docs' },
-  { href: '/wallet', label: 'Wallet' },
+  { href: '/wallet', label: 'Wallet', signedIn: true }, // signed-in only
   { href: '/developers', label: 'Developers' },
 ];
 

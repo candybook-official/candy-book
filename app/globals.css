@@ -4083,6 +4083,12 @@ a.menu-profile:active {
 .docs-side {
   position: sticky;
   top: 20px;
+  min-width: 0;
+}
+
+/* long code lines and tables scroll inside the page instead of widening it */
+.docs-main {
+  min-width: 0;
 }
 
 .docs-nav {
@@ -4335,7 +4341,7 @@ a.menu-profile:active {
 
 @media (max-width: 860px) {
   .docs-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
     padding-top: 16px;
   }
@@ -5847,6 +5853,9 @@ a.dao-stat:hover {
 }
 .feat-btn {
   gap: 8px;
+  min-height: clamp(44px, 3.6vw, 58px);
+  padding: 0 clamp(18px, 2vw, 30px);
+  font-size: clamp(16px, 1.35vw, 20px);
   box-shadow: 0 4px 0 var(--outline);
 }
 .feat-arrow {
@@ -5956,7 +5965,11 @@ a.dao-stat:hover {
     border-radius: 22px;
   }
   .feat-btn {
-    width: 100%;
+    align-self: flex-start;
+    min-height: 40px;
+    padding: 0 18px;
+    font-size: 15px;
+    box-shadow: 0 3px 0 var(--outline);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -6025,9 +6038,42 @@ a.dao-stat:hover {
 
 .home-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
   margin-top: 56px;
+}
+.home-stats.n1 {
+  grid-template-columns: minmax(0, 360px);
+  justify-content: center;
+}
+.home-stats.n2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.home-stats.n3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+/* phones: every number on one row (two rows of two when there are four) */
+@media (max-width: 640px) {
+  .home-stats {
+    gap: 8px;
+    margin-top: 40px;
+  }
+  .home-stats.n4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .home-stat {
+    padding: 12px 6px;
+    border-radius: 18px;
+    border-width: 3px;
+    box-shadow: 0 3px 0 var(--outline);
+  }
+  .home-stat-num {
+    font-size: 22px;
+  }
+  .home-stat .note {
+    font-size: 12px;
+    line-height: 1.25;
+  }
 }
 .home-stat {
   display: flex;
@@ -6139,108 +6185,6 @@ a.home-feature:hover {
   gap: 16px;
 }
 
-.home-token {
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-  gap: 32px;
-  align-items: center;
-  padding: clamp(22px, 4vw, 44px);
-  border-radius: 32px;
-  border: 4px solid var(--outline);
-  box-shadow: 0 6px 0 var(--outline);
-  background: linear-gradient(120deg, color-mix(in srgb, #FFD3E6 55%, var(--surface)), color-mix(in srgb, #FFF0B8 55%, var(--surface)));
-}
-.home-token .home-lead {
-  color: var(--text);
-  opacity: 0.85;
-}
-.home-checks {
-  list-style: none;
-  margin: 0 0 22px;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-weight: 600;
-}
-.home-checks li {
-  position: relative;
-  padding-left: 30px;
-}
-.home-checks li::before {
-  content: '✓';
-  position: absolute;
-  left: 0;
-  top: -1px;
-  width: 22px;
-  height: 22px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  font-size: 13px;
-  background: #7FE3C4;
-  color: #3A2140;
-  border: 2px solid var(--outline);
-}
-.home-split {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
-  padding: 26px 22px;
-  border-radius: 26px;
-  border: 3px solid var(--outline);
-  background: var(--surface);
-  text-align: center;
-}
-.home-split-coin .home-icon {
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
-  transform: none;
-}
-.home-split-coin svg {
-  width: 36px;
-  height: 36px;
-}
-.home-split-bars {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.home-split-row {
-  display: grid;
-  grid-template-columns: 110px minmax(0, 1fr);
-  gap: 10px;
-  align-items: center;
-  text-align: left;
-  font-weight: 600;
-}
-.home-split-bar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  height: 34px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 3px solid var(--outline);
-  font-family: Fredoka, system-ui, sans-serif;
-  font-weight: 700;
-  color: #3A2140;
-  background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.35) 0 8px, transparent 8px 16px);
-}
-.home-split-bar.burn {
-  background-color: #FF8FC2;
-}
-.home-split-bar.treasury {
-  background-color: #B9A6FF;
-}
-.home-split .note {
-  margin: 0;
-}
-
 .home-faq {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -6288,7 +6232,7 @@ a.home-feature:hover {
   border-radius: 32px;
   border: 4px solid var(--outline);
   box-shadow: 0 6px 0 var(--outline);
-  background: linear-gradient(120deg, color-mix(in srgb, #D9C8FF 60%, var(--surface)), color-mix(in srgb, #BDF2E1 60%, var(--surface)));
+  background: transparent;
 }
 .home-cta .home-h2,
 .home-cta .home-lead {
@@ -6303,9 +6247,6 @@ a.home-feature:hover {
   .home-features {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .home-token {
-    grid-template-columns: 1fr;
-  }
 }
 @media (max-width: 760px) {
   .home-pillars,
@@ -6313,11 +6254,60 @@ a.home-feature:hover {
     grid-template-columns: 1fr;
   }
 }
-@media (max-width: 480px) {
+/* phones: features stay two across, in smaller cards */
+@media (max-width: 640px) {
   .home-features {
-    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .home-feature {
+    padding: 14px;
+    gap: 6px;
+  }
+  .home-feature .home-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+  }
+  .home-feature .home-icon svg {
+    width: 22px;
+    height: 22px;
+  }
+  .home-feature h3 {
+    font-size: 16px;
+    line-height: 1.2;
+  }
+  .home-feature p {
+    font-size: 13px;
+    line-height: 1.4;
   }
   .home-block {
     margin-top: 60px;
+  }
+  .home-h2 {
+    margin-bottom: 14px;
+  }
+}
+
+/* sign-in gates (Marketplace for signed-out visitors) */
+.gate-card {
+  max-width: 560px;
+  margin: 24px auto 48px;
+  gap: 12px;
+}
+.gate-card .note {
+  margin: 0;
+}
+.gate-icon {
+  font-size: 48px;
+  line-height: 1;
+}
+
+/* docs header on narrow phones: keep the brand, "Open app" and the theme button on one line */
+@media (max-width: 420px) {
+  .docs-top .actions {
+    gap: 6px;
+  }
+  .docs-top .btn.small-btn {
+    padding: 0 10px;
   }
 }

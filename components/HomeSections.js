@@ -1,12 +1,11 @@
 // The docs live on their own host when NEXT_PUBLIC_DOCS_URL is set.
 const DOCS_HREF = process.env.NEXT_PUBLIC_DOCS_URL || '/docs';
 
-// The home page below the collections: what Candybook is, why use it, what $CANDYBOOK does, the platform's
-// numbers so far, common questions and a last call to launch.
+// The home page below the collections: the platform's numbers so far, what Candybook is, why use it,
+// common questions and a last call to launch.
 // Fee figures come from the live settings (`stats.fees`), so they follow /admin > Settings.
 
 const fmt = (n) => Number(n).toLocaleString('en-US');
-const pct = (n) => `${Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`;
 
 function Icon({ d, bg }) {
   return (
@@ -30,18 +29,16 @@ const I = {
   vote: 'M4 12h16v8H4zM8 12V5h8v7M10 8l1.5 1.5L14 7',
   code: 'M8 7l-5 5 5 5M16 7l5 5-5 5M13 5l-2 14',
   key: 'M14 10a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM13 12l8 8M17 16l2-2M19 18l2-2',
-  flame: 'M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 3 3 5 1-2 1-5 0-8z',
 };
 
 export default function HomeSections({ stats, daoHref }) {
   const f = stats.fees;
-  const feeLine = f ? `${pct(f.pct)} (${pct(f.holderPct)} if you hold $${fmt(f.holderUsd)} of $CANDYBOOK)` : 'a small fee';
-  const showStats = stats.collections + stats.minted + stats.sales > 0 || stats.burned;
+  const shown = [stats.collections > 0, stats.minted > 0, stats.sales > 0, Boolean(stats.burned)].filter(Boolean).length;
 
   return (
     <>
-      {showStats && (
-        <section className="home-stats" aria-label="Candybook so far">
+      {shown > 0 && (
+        <section className={`home-stats n${shown}`} aria-label="Candybook so far">
           {stats.collections > 0 && (
             <div className="home-stat">
               <span className="home-stat-num">{fmt(stats.collections)}</span>
@@ -141,45 +138,6 @@ export default function HomeSections({ stats, daoHref }) {
             <h3>An open API</h3>
             <p className="note small">Marketplace data and trading for bots and apps, with a free plan to start.</p>
           </a>
-        </div>
-      </section>
-
-      <section className="home-block home-token" id="token">
-        <div className="home-token-text">
-          <span className="home-kicker">Powered by $CANDYBOOK</span>
-          <h2 className="home-h2">Every payment burns a little candy</h2>
-          <p className="home-lead">
-            Prices are set in USD so they stay stable, and paid in $CANDYBOOK at the live price. Mints, marketplace sales and pool trades all carry a fee of {feeLine}.
-          </p>
-          <ul className="home-checks">
-            <li>Half of every fee is burned for good.</li>
-            <li>Half goes to the Candybook treasury.</li>
-            <li>Holders pay less: the holder rate is checked live on every transaction.</li>
-          </ul>
-          <div className="row wrap gap-s">
-            <a className="btn primary" href="/wallet">
-              Get $CANDYBOOK
-            </a>
-            <a className="btn ghost" href={`${DOCS_HREF.replace(/\/+$/, '')}/costs`}>
-              See every fee
-            </a>
-          </div>
-        </div>
-        <div className="home-split" aria-label="Where each fee goes">
-          <div className="home-split-coin" aria-hidden="true">
-            <Icon d={I.flame} bg="#FFE27A" />
-          </div>
-          <div className="home-split-bars">
-            <div className="home-split-row">
-              <span className="home-split-label">🔥 Burned</span>
-              <span className="home-split-bar burn">50%</span>
-            </div>
-            <div className="home-split-row">
-              <span className="home-split-label">🍬 Treasury</span>
-              <span className="home-split-bar treasury">50%</span>
-            </div>
-          </div>
-          <p className="note small">of every fee, on every transaction</p>
         </div>
       </section>
 

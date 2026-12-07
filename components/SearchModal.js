@@ -101,6 +101,24 @@ export default function SearchModal() {
                   </a>
                 </li>
               )}
+              {/* collections first, then creators */}
+              {res.collections.map((c) => (
+                <li key={c.slug}>
+                  <a href={`/c/${c.slug}`} className="search-row">
+                    {c.image ? <Img className="search-thumb" src={c.image} alt="" /> : <span className="search-thumb blank">🍬</span>}
+                    <span className="grow">
+                      <strong>
+                        {c.name}
+                        {c.verified && <VerifiedIcon size={14} />}
+                      </strong>
+                      <span className="note small block">
+                        {c.minted.toLocaleString()} / {c.supply.toLocaleString()} minted
+                      </span>
+                    </span>
+                    <span className={`status-chip ${c.state}`}>{c.stateLabel}</span>
+                  </a>
+                </li>
+              ))}
               {(res.profiles ?? []).map((p) => (
                 <li key={`u-${p.wallet}`}>
                   <a href={`/u/${p.wallet}`} className="search-row">
@@ -116,23 +134,6 @@ export default function SearchModal() {
                       </span>
                     </span>
                     <span className="status-chip">Creator</span>
-                  </a>
-                </li>
-              ))}
-              {res.collections.map((c) => (
-                <li key={c.slug}>
-                  <a href={`/c/${c.slug}`} className="search-row">
-                    {c.image ? <Img className="search-thumb" src={c.image} alt="" /> : <span className="search-thumb blank">🍬</span>}
-                    <span className="grow">
-                      <strong>
-                        {c.name}
-                        {c.verified && <VerifiedIcon size={14} />}
-                      </strong>
-                      <span className="note small block">
-                        {c.minted.toLocaleString()} / {c.supply.toLocaleString()} minted
-                      </span>
-                    </span>
-                    <span className={`status-chip ${c.state}`}>{c.stateLabel}</span>
                   </a>
                 </li>
               ))}

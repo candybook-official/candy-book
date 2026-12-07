@@ -16,16 +16,16 @@ const LINKS = [
   { href: '/create', label: 'Create', match: (p) => p.startsWith('/create') },
   DASHBOARD,
   { href: DOCS_HREF, label: 'Docs', match: (p) => p.startsWith('/docs'), external: true },
-  { href: '/wallet', label: 'Wallet', match: (p) => p.startsWith('/wallet') },
+  { href: '/wallet', label: 'Wallet', match: (p) => p.startsWith('/wallet'), signedIn: true },
 ];
 
 const ADMIN = { href: '/admin', label: 'Admin', match: (p) => p.startsWith('/admin') };
 
-/** Main menu; the current section is highlighted. Creators also get Dashboard, admins also get Admin. */
+/** Main menu; the current section is highlighted. Wallet shows once signed in, Dashboard for creators, Admin for admins. */
 export default function NavLinks({ vertical = false }) {
   const path = usePathname() || '/';
   const me = useMe();
-  const mine = LINKS.filter((l) => !l.creators || me.isCreator);
+  const mine = LINKS.filter((l) => (!l.creators || me.isCreator) && (!l.signedIn || me.authenticated));
   const links = me.isAdmin ? [...mine, ADMIN] : mine;
   return (
     <nav className={vertical ? 'nav vertical' : 'nav'} aria-label="Main">
