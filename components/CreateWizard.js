@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { TxSteps, sol, symbol, useApi, useMe, useTxFlow, useUpload, usd } from './client';
+import { TxSteps, refreshMe, sol, symbol, useApi, useMe, useTxFlow, useUpload, usd } from './client';
 import LinksEditor from './LinksEditor';
 import ShieldIcon from './ShieldIcon';
 import { curvePriceCents } from '../lib/curve.mjs';
@@ -276,6 +276,7 @@ function DetailsForm({ collection, creatorWallet, onSaved, onCancel }) {
     try {
       const body = toBody(f);
       const r = collection ? await api(`/api/collections/${collection.id}`, { method: 'PATCH', body }) : await api('/api/collections', { method: 'POST', body });
+      if (!collection) refreshMe(); // a new creator: the Dashboard now shows in the menus
       onSaved(r.collection);
     } catch (er) {
       setError(er.message);

@@ -4,14 +4,18 @@ import SiteFooter from '../components/SiteFooter';
 import Mark from '../components/Mark';
 import ExploreGrid from '../components/ExploreGrid';
 import TokenBox from '../components/TokenBox';
-import TokenChart from '../components/TokenChart';
-import { tokenCa } from '../lib/config';
+import FeaturedCarousel from '../components/FeaturedCarousel';
+import HomeSections from '../components/HomeSections';
+import { daoUrl, tokenCa } from '../lib/config';
+import { liveFeatured } from '../lib/featured';
+import { homeStats } from '../lib/home';
 
 // Rendered per request: the token address is read at run time (it can change without a rebuild).
 export const dynamic = 'force-dynamic';
 
-export default function Home() {
+export default async function Home() {
   if (!tokenCa) return <ComingSoon />;
+  const [featured, stats] = await Promise.all([liveFeatured(), homeStats()]);
 
   return (
     <div className="app-page">
@@ -33,7 +37,15 @@ export default function Home() {
           <h2 className="section-title big">Collections</h2>
           <ExploreGrid />
         </section>
-        <TokenChart />
+        {featured.length > 0 && (
+          <section className="stack home-featured" aria-labelledby="featured-title">
+            <h2 className="section-title big" id="featured-title">
+              Featured projects
+            </h2>
+            <FeaturedCarousel items={featured} />
+          </section>
+        )}
+        <HomeSections stats={stats} daoHref={daoUrl()} />
       </main>
       <SiteFooter />
     </div>

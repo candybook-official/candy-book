@@ -1,15 +1,15 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Modal, short, solscanAccount, useApi, useMe, usd } from './client';
+import { Modal, short, solscanAccount, useApi, useMe, useUpload, usd } from './client';
 import Pager from './Pager';
 import Loader from './Loader';
 import Img from './Img';
 import VerifiedIcon from './VerifiedIcon';
 
 // Admin panel: overview + server wallets, site mode (coming soon / live), environment (token address,
-// links, graduation monitor and an .env checklist), collections (feature / verify / suspend), launches that need a
-// look (retry), the transaction log, admin history and fee settings. The server checks admin rights on
+// links, graduation monitor and an .env checklist), collections (feature / verify / suspend), featured banners on the
+// home page, launches that need a look (retry), the transaction log, admin history and fee settings. The server checks admin rights on
 // every call; this page only hides itself from everyone else.
 
 const TABS = [
@@ -17,6 +17,7 @@ const TABS = [
   ['site', 'Site'],
   ['env', 'Environment'],
   ['collections', 'Collections'],
+  ['featured', 'Featured'],
   ['launches', 'Launches'],
   ['logs', 'Logs'],
   ['api', 'API'],
@@ -625,6 +626,245 @@ function Settings() {
 }
 
 /** Coming soon / live switch, and previewing the full site in this browser while it's coming soon. */
+/** A date for an <input type="datetime-local"> in this browser's time zone ('' for none). */
+const toLocalInput = (v) => {
+  if (!v) return '';
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return '';
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+const fromLocalInput = (s) => (s ? new Date(s).toISOString() : null);
+
+const FEAT_STATE = { live: ['live', 'Showing'], scheduled: ['upcoming', 'Scheduled'], ended: ['ended', 'Ended'], hidden: ['ended', 'Hidden'] };
+const FEAT_BLANK = { title: '', body: '', image: '', link: '', button: 'Learn more', showText: true, active: true, startsAt: '', endsAt: '' };
+
+/**
+ * Featured projects: the banner carousel under the collections on the home page. Each banner has an image
+ * (3:1, 1500 × 500), a button with its own link, optional text over the image and optional start / end times.
+ * One showing banner sits still; two or more slide.
+ */
+function FeaturedAdmin() {
+  const api = useApi();
+  const upload = useUpload();
+  const [list, setList] = useState(null);
+  const [form, setForm] = useState(null); // null: closed; { id?, ...fields } while adding or editing
+  const [error, setError] = useState('');
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(null);
+
+  const load = useCallback(
+    () =>
+      api('/api/admin/featured')
+        .then((d) => setList(d.banners))
+        .catch((e) => setError(e.message)),
+    [api]
+  );
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function send(body, done) {
+    setBusy(true);
+    setError('');
+    setMsg('');
+    try {
+      const d = await api('/api/admin/featured', { method: 'POST', body });
+      setList(d.banners);
+      setMsg(done);
+      return true;
+    } catch (e) {
+      setError(e.message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function pickImage(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) return setError('The image must be 5 MB or less');
+    setError('');
+    setProgress(0);
+    try {
+      const { url } = await upload('/api/admin/featured/image', file, setProgress);
+      setForm((f) => ({ ...f, image: url }));
+    } catch (er) {
+      setError(er.message);
+    } finally {
+      setProgress(null);
+    }
+  }
+
+  async function save(e) {
+    e.preventDefault();
+    const { id, ...v } = form;
+    const ok = await send(
+      { action: 'save', id, values: { ...v, startsAt: fromLocalInput(v.startsAt), endsAt: fromLocalInput(v.endsAt) } },
+      id ? 'Banner saved.' : 'Banner added.'
+    );
+    if (ok) setForm(null);
+  }
+
+  if (!list) return error ? <p className="error">{error}</p> : <Loader small label="Loading" />;
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
+  const showing = list.filter((b) => b.state === 'live').length;
+
+  return (
+    <div className="stack">
+      <div className="card stack">
+        <div className="row between wrap gap-s">
+          <div>
+            <h3 className="section-title">Featured projects</h3>
+            <p className="note small">
+              Banners in the carousel under the collections on the home page. {showing === 0 ? 'None showing, so the section is hidden.' : showing === 1 ? 'One showing: it stays still.' : `${showing} showing: they slide every 6 seconds.`}
+            </p>
+          </div>
+          {!form && (
+            <button type="button" className="btn primary small-btn" onClick={() => setForm({ ...FEAT_BLANK })}>
+              Add a banner
+            </button>
+          )}
+        </div>
+        {msg && <p className="note">{msg}</p>}
+        {error && <p className="error small">{error}</p>}
+
+        {form && (
+          <form className="stack feat-form" onSubmit={save}>
+            <h4 className="section-title">{form.id ? 'Edit banner' : 'New banner'}</h4>
+            <div className="field">
+              <span className="label">Image (3:1, 1500 × 500 recommended)</span>
+              {form.image ? (
+                <div className="feat-admin-preview">
+                  <Img src={form.image} alt="" />
+                </div>
+              ) : (
+                <div className="feat-admin-preview empty note small">No image yet</div>
+              )}
+              <div className="row wrap gap-s">
+                <label className="btn ghost small-btn">
+                  {progress !== null ? `Uploading ${Math.round(progress * 100)}%` : form.image ? 'Replace image' : 'Upload image'}
+                  <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={pickImage} disabled={progress !== null} />
+                </label>
+                <span className="note small">PNG, JPG, WebP or GIF up to 5 MB, or paste a link:</span>
+              </div>
+              <input className="input" value={form.image} onChange={set('image')} placeholder="https://…/banner.png" />
+            </div>
+            <div className="grid2">
+              <label className="field">
+                <span className="label">Project name</span>
+                <input className="input" maxLength={80} value={form.title} onChange={set('title')} placeholder="Candybook" required />
+              </label>
+              <label className="field">
+                <span className="label">Button text</span>
+                <input className="input" maxLength={30} value={form.button} onChange={set('button')} placeholder="Learn more" />
+              </label>
+            </div>
+            <label className="field">
+              <span className="label">Line under the name (optional)</span>
+              <input className="input" maxLength={200} value={form.body} onChange={set('body')} placeholder="The sweetest NFT launchpad on Solana" />
+            </label>
+            <label className="field">
+              <span className="label">Button link</span>
+              <input className="input" value={form.link} onChange={set('link')} placeholder="https://… or /c/your-collection" required />
+              <span className="note small">Links to other sites open in a new tab.</span>
+            </label>
+            <div className="grid2">
+              <label className="field">
+                <span className="label">Start showing (optional)</span>
+                <input className="input" type="datetime-local" value={form.startsAt} onChange={set('startsAt')} />
+              </label>
+              <label className="field">
+                <span className="label">Stop showing (optional)</span>
+                <input className="input" type="datetime-local" value={form.endsAt} onChange={set('endsAt')} />
+              </label>
+            </div>
+            <label className="row gap-s">
+              <input type="checkbox" checked={form.showText} onChange={set('showText')} />
+              <span>Show the name and line over the image</span>
+            </label>
+            <span className="note small feat-hint">Turn this off when the artwork already has its own text. The button always shows.</span>
+            <label className="row gap-s">
+              <input type="checkbox" checked={form.active} onChange={set('active')} />
+              <span>Show on the home page</span>
+            </label>
+            <div className="row wrap gap-s">
+              <button type="submit" className="btn primary small-btn" disabled={busy || progress !== null || !form.image}>
+                {busy ? 'Saving…' : form.id ? 'Save' : 'Add banner'}
+              </button>
+              <button type="button" className="btn ghost small-btn" onClick={() => setForm(null)} disabled={busy}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+
+      <div className="card stack">
+        <h3 className="section-title">Banners ({list.length})</h3>
+        {list.length === 0 && <p className="note">No banners yet.</p>}
+        {list.map((b, i) => {
+          const [cls, label] = FEAT_STATE[b.state] ?? ['ended', b.state];
+          return (
+            <div key={b.id} className="feat-admin-row">
+              <div className="feat-admin-thumb">
+                <Img src={b.image} alt="" loading="lazy" />
+              </div>
+              <div className="stack tight feat-admin-info">
+                <div className="row wrap gap-s">
+                  <strong>{b.title}</strong>
+                  <span className={`status-chip ${cls}`}>{label}</span>
+                </div>
+                <span className="note small">
+                  “{b.button}” → {b.link}
+                </span>
+                <span className="note small">
+                  {b.clicks.toLocaleString()} click{b.clicks === 1 ? '' : 's'}
+                  {b.startsAt ? ` · from ${when(b.startsAt)}` : ''}
+                  {b.endsAt ? ` · until ${when(b.endsAt)}` : ''}
+                </span>
+                <div className="row wrap gap-s">
+                  <button type="button" className="link-btn small" disabled={busy || i === 0} onClick={() => send({ action: 'move', id: b.id, dir: -1 }, 'Moved up.')} aria-label={`Move ${b.title} up`}>
+                    ↑ Up
+                  </button>
+                  <button type="button" className="link-btn small" disabled={busy || i === list.length - 1} onClick={() => send({ action: 'move', id: b.id, dir: 1 }, 'Moved down.')} aria-label={`Move ${b.title} down`}>
+                    ↓ Down
+                  </button>
+                  <button
+                    type="button"
+                    className="link-btn small"
+                    disabled={busy}
+                    onClick={() => {
+                      setForm({ id: b.id, title: b.title, body: b.body, image: b.image, link: b.link, button: b.button, showText: b.showText, active: b.active, startsAt: toLocalInput(b.startsAt), endsAt: toLocalInput(b.endsAt) });
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                  >
+                    Edit
+                  </button>
+                  <button type="button" className="link-btn small" disabled={busy} onClick={() => send({ action: 'toggle', id: b.id, active: !b.active }, b.active ? 'Hidden.' : 'Showing again.')}>
+                    {b.active ? 'Hide' : 'Show'}
+                  </button>
+                  <button
+                    type="button"
+                    className="link-btn small danger-link"
+                    disabled={busy}
+                    onClick={() => window.confirm(`Delete the “${b.title}” banner?`) && send({ action: 'delete', id: b.id }, 'Deleted.')}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 const DAO_PHASE = {
   pending: ['upcoming', 'In review'],
   active: ['live', 'Voting'],
@@ -1355,6 +1595,7 @@ export default function AdminPanel() {
       {tab === 'site' && <SiteMode />}
       {tab === 'env' && <Environment />}
       {tab === 'collections' && <Collections />}
+      {tab === 'featured' && <FeaturedAdmin />}
       {tab === 'launches' && <Launches />}
       {tab === 'logs' && <Logs />}
       {tab === 'api' && <ApiAdmin />}

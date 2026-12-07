@@ -10,7 +10,7 @@ export default function DashboardPage() {
     <div className="app-page">
       <AppHeader />
       <main className="container">
-        <h1 className="page-title">Your collections</h1>
+        {/* the title is inside: people without a collection see a creators-only card instead */}
         <Dashboard />
       </main>
       <SiteFooter />

@@ -7,22 +7,26 @@ import { useMe } from './client';
 // The docs live on their own host (docs.candybook.fun) when NEXT_PUBLIC_DOCS_URL is set.
 export const DOCS_HREF = process.env.NEXT_PUBLIC_DOCS_URL || '/docs';
 
+// Dashboard only shows for creators (anyone who has started or launched a collection).
+const DASHBOARD = { href: '/dashboard', label: 'Dashboard', match: (p) => p.startsWith('/dashboard'), creators: true };
+
 const LINKS = [
   { href: '/', label: 'Explore', match: (p) => p === '/' || p.startsWith('/c/') || p.startsWith('/nft/') },
   { href: '/market', label: 'Marketplace', match: (p) => p.startsWith('/market') },
   { href: '/create', label: 'Create', match: (p) => p.startsWith('/create') },
-  { href: '/dashboard', label: 'Dashboard', match: (p) => p.startsWith('/dashboard') },
+  DASHBOARD,
   { href: DOCS_HREF, label: 'Docs', match: (p) => p.startsWith('/docs'), external: true },
   { href: '/wallet', label: 'Wallet', match: (p) => p.startsWith('/wallet') },
 ];
 
 const ADMIN = { href: '/admin', label: 'Admin', match: (p) => p.startsWith('/admin') };
 
-/** Main menu; the current section is highlighted. Admins also get an Admin link. */
+/** Main menu; the current section is highlighted. Creators also get Dashboard, admins also get Admin. */
 export default function NavLinks({ vertical = false }) {
   const path = usePathname() || '/';
   const me = useMe();
-  const links = me.isAdmin ? [...LINKS, ADMIN] : LINKS;
+  const mine = LINKS.filter((l) => !l.creators || me.isCreator);
+  const links = me.isAdmin ? [...mine, ADMIN] : mine;
   return (
     <nav className={vertical ? 'nav vertical' : 'nav'} aria-label="Main">
       {links.map((l) => {

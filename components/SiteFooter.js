@@ -1,5 +1,6 @@
 import Mark from './Mark';
 import { runtime, runtimeSymbol } from './runtime';
+import FooterMenu from './FooterMenu';
 
 // Site footer: the main menu, legal pages and social links (X_URL / DISCORD_URL / TELEGRAM_URL, set in
 // .env.local or from /admin > Environment; an empty one hides its icon).
@@ -8,7 +9,7 @@ const MENU = [
   { href: '/', label: 'Explore' },
   { href: '/market', label: 'Marketplace' },
   { href: '/create', label: 'Create' },
-  { href: '/dashboard', label: 'Dashboard' },
+  { href: '/dashboard', label: 'Dashboard', creators: true }, // creators only (see FooterMenu)
   { href: process.env.NEXT_PUBLIC_DOCS_URL || '/docs', label: 'Docs' },
   { href: '/wallet', label: 'Wallet' },
   { href: '/developers', label: 'Developers' },
@@ -87,13 +88,7 @@ export default function SiteFooter({ base = '' }) {
         <nav className="footer-col footer-menu" aria-label="Footer menu">
           <span className="footer-head">Menu</span>
           {/* desktop: two columns of four; phones: one list */}
-          <div className="footer-links">
-            {menu.map((l) => (
-              <a key={l.href} href={at(l.href)}>
-                {l.label}
-              </a>
-            ))}
-          </div>
+          <FooterMenu links={menu} base={base} />
         </nav>
         <nav className="footer-col" aria-label="Legal">
           <span className="footer-head">Legal</span>

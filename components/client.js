@@ -151,7 +151,7 @@ export function useUpload() {
  * component.
  */
 const ME_KEY = 'cb-me';
-let meData; // undefined until read from storage; then { uid, wallet, isAdmin, profile } or null
+let meData; // undefined until read from storage; then { uid, wallet, isAdmin, creator, profile } or null
 let meFetched = ''; // the Privy user id /api/me was last answered for on this page
 let meInflight = null;
 const meListeners = new Set();
@@ -238,7 +238,7 @@ export function useMe() {
         const d = await ask();
         if (stop) return;
         const w = d.user?.wallet_address || '';
-        writeMe({ uid: userId, wallet: w, isAdmin: Boolean(d.isAdmin), profile: d.profile ?? null });
+        writeMe({ uid: userId, wallet: w, isAdmin: Boolean(d.isAdmin), creator: Boolean(d.creator), profile: d.profile ?? null });
         if (w) {
           meFetched = userId;
           setError('');
@@ -274,6 +274,8 @@ export function useMe() {
     wallet: authenticated ? mine?.wallet || '' : '',
     error,
     isAdmin: authenticated && Boolean(mine?.isAdmin),
+    // has started or launched a collection: the Dashboard shows in the menus
+    isCreator: authenticated && Boolean(mine?.creator),
     profile: authenticated ? mine?.profile ?? null : null,
     cached: !ready ? stored : null,
   };

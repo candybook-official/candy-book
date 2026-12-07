@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { sol, solscanTx, useApi, useMe } from './client';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { refreshMe, sol, solscanTx, useApi, useMe } from './client';
 import { CollectionCard } from './ExploreGrid';
 import Pager from './Pager';
 import Loader from './Loader';
@@ -58,6 +58,27 @@ function LiveRow({ c }) {
   );
 }
 
+/** Shown to signed-in users who haven't created a collection yet. */
+function CreatorsOnly() {
+  return (
+    <div className="card center dash-locked">
+      <span className="dash-locked-icon" aria-hidden="true">
+        🍬
+      </span>
+      <h1 className="page-title flush">The Dashboard is for creators</h1>
+      <p className="note">Create a collection to get access. Your Dashboard is where you follow your launch, see live stats, airdrop, reveal and get paid.</p>
+      <div className="row wrap gap-s dash-locked-actions">
+        <a className="btn primary" href="/create">
+          Create a collection
+        </a>
+        <a className="btn ghost" href="/">
+          Explore collections
+        </a>
+      </div>
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const me = useMe();
   const api = useApi();
@@ -73,6 +94,15 @@ export default function Dashboard() {
       })
       .catch((e) => setError(e.message));
   }, [api, page, limit]);
+  // Keep the menus in step (Dashboard link): refresh the saved account once if it disagrees with this list.
+  const hasAny = Boolean(list && (list.setup.length || list.total));
+  const synced = useRef(false);
+  useEffect(() => {
+    if (list && !synced.current && hasAny !== me.isCreator) {
+      synced.current = true;
+      refreshMe();
+    }
+  }, [list, hasAny, me.isCreator]);
   useEffect(() => {
     if (!me.authenticated) return;
     load();
@@ -80,21 +110,34 @@ export default function Dashboard() {
     return () => clearInterval(t);
   }, [me.authenticated, load]);
 
+  const title = <h1 className="page-title">Your collections</h1>;
   if (!me.ready) return <Loader page />;
   if (!me.authenticated) {
     return (
-      <div className="card center signin-card">
-        <p className="note">Sign in to see your collections.</p>
-        <button type="button" className="btn primary" onClick={me.login}>Sign in</button>
-      </div>
+      <>
+        {title}
+        <div className="card center signin-card">
+          <p className="note">Sign in to see your collections.</p>
+          <button type="button" className="btn primary" onClick={me.login}>Sign in</button>
+        </div>
+      </>
     );
   }
-  if (error && !list) return <p className="error">{error}</p>;
+  if (error && !list)
+    return (
+      <>
+        {title}
+        <p className="error">{error}</p>
+      </>
+    );
   if (!list) return <Loader page label="Loading your collections" />;
 
   const { setup, launched } = list;
+  // The Dashboard is for creators: without a collection (started or launched) there's nothing here yet.
+  if (!setup.length && !list.total) return <CreatorsOnly />;
   return (
     <div className="stack">
+      {title}
       {error && <p className="error">{error}</p>}
       <div className="row between">
         <h2 className="section-title">In progress</h2>
