@@ -104,7 +104,7 @@ function Signed() {
   return (
     <div className="wallet-layout">
       <div className="stack">
-        <div className="card stack gap-s">
+        <div className="card stack wallet-card">
           <div className="row between wallet-head">
             <p className="label">Your wallet</p>
             <button type="button" className="btn ghost small-btn" onClick={refresh} disabled={loading}>

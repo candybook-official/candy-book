@@ -6943,8 +6943,15 @@ a.home-feature:hover {
 }
 
 /* Wallet page: the address with its copy icon, balances that fit, cards the full width of their column */
+/* "Your wallet" + Refresh sit centred between the card's top edge and the address box */
+.wallet-card {
+  padding-top: 14px;
+  gap: 14px;
+}
+
 .wallet-head {
   align-items: center;
+  margin: 0;
 }
 
 .wallet-head .label {
