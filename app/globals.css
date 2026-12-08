@@ -3283,6 +3283,42 @@ a.market-row:hover {
   margin: 4px 0 8px;
 }
 
+/* Phones: the name on top, then the address and the copy button side by side (no lone wrapped button). */
+@media (max-width: 560px) {
+  .token-box {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    max-width: 420px;
+    box-sizing: border-box;
+    padding: 14px;
+  }
+
+  .token-box .token-ticker,
+  .token-box .token-note {
+    grid-column: 1 / -1;
+    text-align: center;
+  }
+
+  .token-box .token-ca {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 44px;
+    box-sizing: border-box;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .token-box .copy-btn {
+    white-space: nowrap;
+  }
+}
+
 .chart-frame {
   padding: 0;
   overflow: hidden;
