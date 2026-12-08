@@ -210,10 +210,11 @@ export default function RaffleView({ id }) {
 
   // While the draw is running, check every few seconds.
   useEffect(() => {
-    if (r?.phase !== 'drawing' && r?.phase !== 'pending') return undefined;
+    const sending = r?.phase === 'drawn' && r.winnersList.some((w) => !w.claimed);
+    if (r?.phase !== 'drawing' && r?.phase !== 'pending' && !sending) return undefined;
     const t = setInterval(load, 6000);
     return () => clearInterval(t);
-  }, [r?.phase, load]);
+  }, [r?.phase, r?.winnersList, load]);
 
   if (error) return <p className="error">{error}</p>;
   if (!r) return <Loader page />;
@@ -348,16 +349,19 @@ export default function RaffleView({ id }) {
                     {short(w.wallet)}
                   </a>
                   <span className="note small">ticket {w.ticket}</span>
-                  <span className="grow right">{w.claimed ? '✓ claimed' : r.prizeKind === 'nft' ? '' : w.prize}</span>
+                  <span className="grow right">
+                    {r.prizeKind === 'nft' ? '' : `${w.prize} `}
+                    {w.claimed ? '✓ sent' : 'sending…'}
+                  </span>
                 </div>
               ))}
             </div>
           )}
 
-          {r.me?.won?.some((w) => !w.claimed) && (
+          {r.me?.won?.length > 0 && (
             <div className="raffle-won stack gap-s">
               <strong>🎉 You won!</strong>
-              <Action raffle={r} action="claim" label="Claim prize" doneText="The prize is in your wallet." onDone={load} />
+              <span className="note">{r.me.won.every((w) => w.claimed) ? 'Your prize is in your wallet.' : 'Your prize is on its way to your wallet. It arrives automatically in a minute or two.'}</span>
             </div>
           )}
           {r.me?.canRefund && <Action raffle={r} action="refund" label="Get my refund" doneText="Refunded: everything you paid is back in your wallet." onDone={load} note="This raffle didn't reach its minimum, so you get back everything you paid, fee included." />}

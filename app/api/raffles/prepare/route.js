@@ -1,5 +1,5 @@
 import { route } from '../../../../lib/api';
-import { RaffleError, prepareBuy, prepareClaim, prepareCreate, prepareProceeds, prepareRefund, prepareReclaim } from '../../../../lib/raffles';
+import { RaffleError, prepareBuy, prepareCreate, prepareProceeds, prepareRefund, prepareReclaim } from '../../../../lib/raffles';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,7 +9,8 @@ const id = (v) => (typeof v === 'string' ? v.slice(0, 36) : '');
  * Body: { action, ... } for the signed-in wallet to sign:
  *   create { prize: { kind: 'nft', asset } | { kind: 'sol', amount } | { kind: 'token', mint, amount }, title, description,
  *            ticketUsd, maxTickets, maxPerWallet?, minTickets?, winners?, durationHours, gate? }
- *   buy { raffleId, count } · claim { raffleId } · proceeds { raffleId } · refund { raffleId } · reclaim { raffleId } (also cancels)
+ *   buy { raffleId, count } · proceeds { raffleId } · refund { raffleId } · reclaim { raffleId } (also cancels)
+ *   Winners don't claim: their prizes are sent automatically after the draw.
  */
 export const POST = route(
   async ({ request, user }) => {
@@ -20,7 +21,7 @@ export const POST = route(
       case 'buy':
         return prepareBuy(user, id(b.raffleId), b.count);
       case 'claim':
-        return prepareClaim(user, id(b.raffleId));
+        throw new RaffleError('Prizes are sent to winners automatically after the draw');
       case 'proceeds':
         return prepareProceeds(user, id(b.raffleId));
       case 'refund':
