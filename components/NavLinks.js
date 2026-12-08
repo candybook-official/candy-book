@@ -13,8 +13,8 @@ const DASHBOARD = { href: '/dashboard', label: 'Dashboard', match: (p) => p.star
 const LINKS = [
   { href: '/', label: 'Explore', match: (p) => p === '/' || p.startsWith('/collections') || p.startsWith('/c/') || p.startsWith('/nft/') },
   { href: '/market', label: 'Marketplace', match: (p) => p.startsWith('/market') },
-  { href: '/raffles', label: 'Raffles', match: (p) => p.startsWith('/raffles') },
   { href: '/ai', label: 'AI Generator', match: (p) => p === '/ai' || p.startsWith('/ai/'), special: true },
+  { href: '/raffles', label: 'Raffles', match: (p) => p.startsWith('/raffles') },
   { href: '/create', label: 'Create', match: (p) => p.startsWith('/create') },
   DASHBOARD,
   { href: '/wallet', label: 'Wallet', match: (p) => p.startsWith('/wallet'), signedIn: true },
