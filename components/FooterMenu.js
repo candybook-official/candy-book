@@ -10,15 +10,15 @@ import { useMe } from './client';
 export default function FooterMenu({ links, base = '' }) {
   const { isCreator, authenticated } = useMe();
   const at = (href) => (base && href.startsWith('/') ? `${base}${href}` : href);
+  const shown = links.filter((l) => (!l.creators || isCreator) && (!l.signedIn || authenticated));
+  // Phones show the menu as two columns side by side, split evenly.
   return (
-    <div className="footer-links">
-      {links
-        .filter((l) => (!l.creators || isCreator) && (!l.signedIn || authenticated))
-        .map((l) => (
-          <a key={l.href} href={at(l.href)}>
-            {l.label}
-          </a>
-        ))}
+    <div className="footer-links" style={{ '--half': Math.ceil(shown.length / 2) }}>
+      {shown.map((l) => (
+        <a key={l.href} href={at(l.href)}>
+          {l.label}
+        </a>
+      ))}
     </div>
   );
 }

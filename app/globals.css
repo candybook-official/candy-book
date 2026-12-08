@@ -2078,13 +2078,15 @@ a.thumb {
   .footer-inner {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
-  /* phones keep the single list */
+  /* phones: the menu across the full width in two columns side by side, Legal below it on the left */
   .footer-links {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+    grid-template-rows: repeat(var(--half, 6), auto);
+    grid-auto-columns: minmax(0, 1fr);
+    column-gap: 24px;
   }
-  .footer-brand {
+  .footer-brand,
+  .footer-menu,
+  .footer-menu + .footer-col {
     grid-column: 1 / -1;
   }
 }
