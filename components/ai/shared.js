@@ -209,6 +209,69 @@ export function cleanValues(v) {
   return Object.fromEntries(Object.entries(v ?? {}).filter(([, x]) => x !== undefined && x !== '' && !(Array.isArray(x) && !x.length)));
 }
 
+function ModelRow({ m, on, onClick, action }) {
+  const Tag = onClick ? 'button' : 'div';
+  return (
+    <Tag {...(onClick ? { type: 'button', role: 'option', 'aria-selected': on, onClick } : {})} className={`ai-model${on ? ' on' : ''}`}>
+      {m.thumbnail ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={m.thumbnail} alt="" loading="lazy" />
+      ) : (
+        <span className="ai-model-dot" />
+      )}
+      <span className="ai-model-info">
+        <span className="ai-model-name">{m.name}</span>
+        <span className="ai-model-meta">
+          {m.category === 'image-to-image' && <span className="ai-tag">Edits images</span>}
+          {m.transparent && <span className="ai-tag">Transparent</span>}
+          {m.takesLoras && <span className="ai-tag">Styles</span>}
+          <span className="ai-model-price">{m.price}</span>
+        </span>
+      </span>
+      {action}
+    </Tag>
+  );
+}
+
+/** The chosen model as one row with Change; Change opens the searchable list. */
+export function ModelPicker({ models, value, onPick, filter }) {
+  const model = models.find((m) => m.id === value);
+  const [open, setOpen] = useState(!model);
+  if (model && !open) {
+    return (
+      <div className="stack tight">
+        <ModelRow
+          m={model}
+          on
+          action={
+            <button type="button" className="btn ghost small ai-change" onClick={() => setOpen(true)}>
+              Change
+            </button>
+          }
+        />
+      </div>
+    );
+  }
+  return (
+    <div className="stack tight">
+      <ModelList
+        models={models}
+        value={value}
+        filter={filter}
+        onPick={(m) => {
+          onPick(m);
+          setOpen(false);
+        }}
+      />
+      {model && (
+        <button type="button" className="link-btn small" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(false)}>
+          Keep {model.name}
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** A searchable list of models. */
 export function ModelList({ models, value, onPick, filter }) {
   const [q, setQ] = useState('');
@@ -234,23 +297,7 @@ export function ModelList({ models, value, onPick, filter }) {
       </div>
       <div className="ai-models" role="listbox" aria-label="Models">
         {list.map((m) => (
-          <button key={m.id} type="button" role="option" aria-selected={value === m.id} className={`ai-model${value === m.id ? ' on' : ''}`} onClick={() => onPick(m)}>
-            {m.thumbnail ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={m.thumbnail} alt="" loading="lazy" />
-            ) : (
-              <span className="ai-model-dot" />
-            )}
-            <span className="ai-model-name">
-              {m.name}
-              <span className="ai-tags">
-                {m.category === 'image-to-image' && <span className="ai-tag">Edits images</span>}
-                {m.transparent && <span className="ai-tag">Transparent</span>}
-                {m.takesLoras && <span className="ai-tag">Styles</span>}
-              </span>
-            </span>
-            <span className="ai-model-price">{m.price}</span>
-          </button>
+          <ModelRow key={m.id} m={m} on={value === m.id} onClick={() => onPick(m)} />
         ))}
         {!list.length && <p className="note small">No models match.</p>}
       </div>
@@ -285,7 +332,7 @@ export function AddCredits({ minUsd = 25, onClose }) {
       <div className="stack">
         {flow.stage === 'idle' && (
           <>
-            <div className="row wrap gap-s">
+            <div className="ai-presets">
               {PICKS.filter((p) => p >= minUsd).map((p) => (
                 <button key={p} type="button" className={`preset tab${Number(usdIn) === p ? ' on' : ''}`} onClick={() => setUsd(String(p))}>
                   ${p}

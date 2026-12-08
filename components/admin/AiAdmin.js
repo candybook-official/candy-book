@@ -221,7 +221,7 @@ export default function AiAdmin() {
           <p className="note small">
             Showing {data.shown?.total ?? data.models.length} · {data.shown?.on ?? 0} on · {data.shown?.priced ?? 0} can be priced
           </p>
-          <span className="row wrap gap-s">
+          <span className="ai-bulk">
             <button
               type="button"
               className="btn primary small"
@@ -242,31 +242,30 @@ export default function AiAdmin() {
         </div>
         <div className="market-table card">
           {data.models.map((m) => (
-            <div key={m.id} className="admin-row">
-              <span className="market-name">
+            <div key={m.id} className="ai-adm-row">
+              <span className="ai-adm-info">
                 <b>{m.name}</b>
-                <span className="note small mono"> {m.id}</span>
+                <span className="note small mono ai-adm-id">{m.id}</span>
                 <span className="ai-tags">
                   <span className="ai-tag">{m.category}</span>
                   {m.transparent && <span className="ai-tag">Transparent</span>}
                   {m.takesLoras && <span className="ai-tag">Styles</span>}
                   {m.takesImages && <span className="ai-tag">Takes images</span>}
-                  {m.status === 'gone' && <span className="ai-tag">Removed</span>}
                 </span>
               </span>
-              <span className="row gap-s admin-actions">
-                <span className="note small">{per(m)}</span>
-                <span className="note small">Users pay {m.unitPrice && m.priceable ? `$${(m.unitPrice * (data.settings.multiplier || 3)).toFixed(3)}` : '—'}</span>
-                <button
-                  type="button"
-                  className={`btn small ${m.enabled ? 'primary' : 'ghost'}`}
-                  disabled={busy || (!m.enabled && !m.priceable)}
-                  onClick={() => send({ action: 'toggle', id: m.id, enabled: !m.enabled })}
-                  title={!m.priceable ? "Can't be priced before a run" : ''}
-                >
-                  {m.enabled ? 'On' : 'Off'}
-                </button>
+              <span className="ai-adm-price">
+                <span className="note small">Cost {per(m)}</span>
+                <b className="small">Users pay {m.unitPrice && m.priceable ? `$${(m.unitPrice * (data.settings.multiplier || 3)).toFixed(3)} / ${m.unit}` : '—'}</b>
               </span>
+              <button
+                type="button"
+                className={`btn small ai-adm-toggle ${m.enabled ? 'primary' : 'ghost'}`}
+                disabled={busy || (!m.enabled && !m.priceable)}
+                onClick={() => send({ action: 'toggle', id: m.id, enabled: !m.enabled })}
+                title={!m.priceable ? "Can't be priced before a run" : ''}
+              >
+                {m.enabled ? 'On' : 'Off'}
+              </button>
             </div>
           ))}
           {!data.models.length && <p className="note admin-row">No models. Press Sync.</p>}

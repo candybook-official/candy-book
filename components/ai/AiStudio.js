@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Modal, useApi, useMe } from '../client';
 import { SignInCard } from '../SignInGate';
 import Loader from '../Loader';
-import { CostLine, CreditsBar, ImagePick, ModelFields, ModelList, Tile, cleanValues, money, useCharge, usePoll } from './shared';
+import { CostLine, CreditsBar, ImagePick, ModelFields, ModelPicker, Tile, cleanValues, money, useCharge, usePoll } from './shared';
 
 // The AI Generator page: make images, build collections, train styles, see past runs.
 
@@ -119,6 +119,7 @@ function CreateTab({ data, reload, onCollections }) {
   const [picked, setPicked] = useState(new Set());
   const [adding, setAdding] = useState(false);
   const [charge, chargeUi] = useCharge();
+  const resultsRef = useRef(null);
 
   const body = useMemo(() => ({ model: modelId, input: cleanValues(values), style: style || null }), [modelId, values, style]);
 
@@ -169,6 +170,8 @@ function CreateTab({ data, reload, onCollections }) {
       const r = await api('/api/ai/generate', { method: 'POST', body });
       setJobs((l) => [r.job, ...l]);
       reload();
+      // Phones: the results are below the form, so bring them up.
+      if (window.matchMedia('(max-width: 860px)').matches) setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -192,7 +195,7 @@ function CreateTab({ data, reload, onCollections }) {
     <div className="ai-layout">
       <div className="card stack">
         <h2 className="section-title">Model</h2>
-        <ModelList
+        <ModelPicker
           models={data.models}
           value={modelId}
           onPick={(m) => {
@@ -226,7 +229,7 @@ function CreateTab({ data, reload, onCollections }) {
           </>
         )}
       </div>
-      <div className="stack">
+      <div className="stack" ref={resultsRef}>
         {jobs.length ? (
           <div className="card stack">
             <div className="row between wrap gap-s">
@@ -506,9 +509,9 @@ export default function AiStudio() {
   if (!data) return <Loader page label="Opening the AI Generator" />;
 
   return (
-    <div className="stack">
+    <div className="stack ai-page">
       <div className="ai-head">
-        <div className="raffle-tabs" role="tablist">
+        <div className="raffle-tabs ai-tabs" role="tablist">
           {TABS.map((t) => (
             <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={`raffle-tab${tab === t.id ? ' on' : ''}`} onClick={() => pickTab(t.id)}>
               {t.label}

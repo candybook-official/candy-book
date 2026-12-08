@@ -80,8 +80,8 @@ function TraitsEditor({ project, config, setConfig, onRedo }) {
     <div className="card stack">
       <h2 className="section-title">2. Layers</h2>
       <p className="note small">Layers stack top to bottom: the first is the back. Each option is one trait the AI draws; the weight sets how often it shows up.</p>
-      <div className="row wrap gap-s">
-        <label className="field grow">
+      <div className="ai-look">
+        <label className="field">
           <span className="label">Look (added to every layer prompt)</span>
           <input className="input" maxLength={600} value={config.stylePrompt ?? ''} onChange={(e) => setConfig({ ...config, stylePrompt: e.target.value })} placeholder="cute chunky cartoon, thick outlines, flat colors" />
         </label>
@@ -98,35 +98,43 @@ function TraitsEditor({ project, config, setConfig, onRedo }) {
       </div>
       {layers.map((l, i) => (
         <div key={l.id} className="ai-layer stack gap-s">
-          <div className="row wrap gap-s">
-            <input className="input grow" maxLength={40} value={l.name} onChange={(e) => setLayer(i, { ...l, name: e.target.value })} aria-label="Layer name" />
+          <div className="ai-layer-head">
+            <input className="input" maxLength={40} value={l.name} onChange={(e) => setLayer(i, { ...l, name: e.target.value })} aria-label="Layer name" />
             <select className="input" value={l.kind} onChange={(e) => setLayer(i, { ...l, kind: e.target.value })} aria-label="Layer type">
               <option value="background">Background (fills the NFT)</option>
               <option value="overlay">Overlay (transparent)</option>
             </select>
-            <button type="button" className="btn ghost small" onClick={() => move(i, -1)} disabled={!i} aria-label="Move back">
-              ↑
-            </button>
-            <button type="button" className="btn ghost small" onClick={() => move(i, 1)} disabled={i === layers.length - 1} aria-label="Move forward">
-              ↓
-            </button>
-            <button type="button" className="btn ghost small" onClick={() => setConfig({ ...config, layers: layers.filter((_, k) => k !== i) })}>
-              Remove
-            </button>
+            <span className="ai-layer-tools">
+              <button type="button" className="btn ghost small" onClick={() => move(i, -1)} disabled={!i} aria-label="Move back">
+                ↑
+              </button>
+              <button type="button" className="btn ghost small" onClick={() => move(i, 1)} disabled={i === layers.length - 1} aria-label="Move forward">
+                ↓
+              </button>
+              <button type="button" className="btn ghost small" onClick={() => setConfig({ ...config, layers: layers.filter((_, k) => k !== i) })}>
+                Remove
+              </button>
+            </span>
           </div>
           {l.kind === 'overlay' && (
             <div className="field">
-              <span className="label">Where it sits (% of the NFT: left, top, width, height)</span>
+              <span className="label">Where it sits (% of the NFT)</span>
               <div className="ai-box">
-                {['x', 'y', 'w', 'h'].map((k) => (
-                  <input
-                    key={k}
-                    className="input"
-                    inputMode="numeric"
-                    aria-label={k}
-                    value={pct(l.box?.[k] ?? (k === 'w' || k === 'h' ? 1 : 0))}
-                    onChange={(e) => setLayer(i, { ...l, box: { ...l.box, [k]: Math.min(100, Number(e.target.value.replace(/\D/g, '') || 0)) / 100 } })}
-                  />
+                {[
+                  ['x', 'Left'],
+                  ['y', 'Top'],
+                  ['w', 'Width'],
+                  ['h', 'Height'],
+                ].map(([k, name]) => (
+                  <label key={k} className="ai-box-cell">
+                    <span>{name}</span>
+                    <input
+                      className="input"
+                      inputMode="numeric"
+                      value={pct(l.box?.[k] ?? (k === 'w' || k === 'h' ? 1 : 0))}
+                      onChange={(e) => setLayer(i, { ...l, box: { ...l.box, [k]: Math.min(100, Number(e.target.value.replace(/\D/g, '') || 0)) / 100 } })}
+                    />
+                  </label>
                 ))}
               </div>
             </div>
@@ -140,9 +148,12 @@ function TraitsEditor({ project, config, setConfig, onRedo }) {
                 <div className="stack tight">
                   <div className="ai-row-inputs">
                     <input className="input" maxLength={40} value={o.name} onChange={(e) => setOpt({ name: e.target.value })} placeholder="Trait name" aria-label="Trait name" />
-                    <input className="input" inputMode="decimal" value={o.weight} onChange={(e) => setOpt({ weight: e.target.value.replace(/[^0-9.]/g, '') })} aria-label="Weight" title="Weight" />
-                    <button type="button" className="link-btn small" onClick={() => setLayer(i, { ...l, options: l.options.filter((_, m) => m !== k) })}>
-                      Remove
+                    <label className="ai-weight" title="How often it shows up, compared with the other options">
+                      <span>Weight</span>
+                      <input className="input" inputMode="decimal" value={o.weight} onChange={(e) => setOpt({ weight: e.target.value.replace(/[^0-9.]/g, '') })} />
+                    </label>
+                    <button type="button" className="ai-x" onClick={() => setLayer(i, { ...l, options: l.options.filter((_, m) => m !== k) })} aria-label={`Remove ${o.name || 'option'}`} title="Remove">
+                      ✕
                     </button>
                   </div>
                   <input className="input" maxLength={1000} value={o.prompt} onChange={(e) => setOpt({ prompt: e.target.value })} placeholder={l.kind === 'background' ? 'soft pink sky with clouds' : 'a red baseball cap, front view'} aria-label="Prompt" />
@@ -185,11 +196,11 @@ function SlotEditor({ slot, onChange, onRemove }) {
   const [text, setText] = useState(() => optLines(slot.options));
   return (
     <div className="ai-layer stack gap-s">
-      <div className="row wrap gap-s">
+      <div className="ai-slot-head">
         <span className="pill-s mono">{`{${slot.key}}`}</span>
-        <input className="input grow" maxLength={40} value={slot.trait} onChange={(e) => onChange({ ...slot, trait: e.target.value })} aria-label="Trait name" placeholder="Trait name" />
-        <button type="button" className="link-btn small" onClick={onRemove}>
-          Remove
+        <input className="input" maxLength={40} value={slot.trait} onChange={(e) => onChange({ ...slot, trait: e.target.value })} aria-label="Trait name" placeholder="Trait name" />
+        <button type="button" className="ai-x" onClick={onRemove} aria-label={`Remove ${slot.trait}`} title="Remove">
+          ✕
         </button>
       </div>
       <textarea
@@ -229,8 +240,8 @@ function VariationsEditor({ config, setConfig }) {
         </button>
       ))}
       {slots.length < 10 && (
-        <div className="row gap-s">
-          <input className="input grow mono" value={key} onChange={(e) => setKey(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))} placeholder="new_slot" aria-label="New slot" />
+        <div className="ai-add-slot">
+          <input className="input mono" value={key} onChange={(e) => setKey(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))} placeholder="new_slot" aria-label="New slot" />
           <button
             type="button"
             className="btn ghost small"
@@ -286,10 +297,10 @@ function ItemModal({ project, item, onClose, onChanged, run }) {
         <div className="field">
           <span className="label">Traits</span>
           {attrs.map((a, i) => (
-            <div key={i} className="row gap-s">
-              <input className="input grow" maxLength={64} placeholder="Trait" value={a.trait_type} onChange={(e) => setAttrs(attrs.map((x, k) => (k === i ? { ...x, trait_type: e.target.value } : x)))} />
-              <input className="input grow" maxLength={64} placeholder="Value" value={a.value} onChange={(e) => setAttrs(attrs.map((x, k) => (k === i ? { ...x, value: e.target.value } : x)))} />
-              <button type="button" className="link-btn small" onClick={() => setAttrs(attrs.filter((_, k) => k !== i))}>
+            <div key={i} className="ai-attr">
+              <input className="input" maxLength={64} placeholder="Trait" value={a.trait_type} onChange={(e) => setAttrs(attrs.map((x, k) => (k === i ? { ...x, trait_type: e.target.value } : x)))} />
+              <input className="input" maxLength={64} placeholder="Value" value={a.value} onChange={(e) => setAttrs(attrs.map((x, k) => (k === i ? { ...x, value: e.target.value } : x)))} />
+              <button type="button" className="ai-x" onClick={() => setAttrs(attrs.filter((_, k) => k !== i))} aria-label="Remove trait" title="Remove">
                 ✕
               </button>
             </div>
@@ -301,7 +312,7 @@ function ItemModal({ project, item, onClose, onChanged, run }) {
           )}
         </div>
         {error && <p className="error">{error}</p>}
-        <div className="row wrap gap-s">
+        <div className="ai-btns">
           <button type="button" className="btn primary" disabled={busy} onClick={async () => (await save()) && onClose()}>
             Save
           </button>
@@ -371,9 +382,11 @@ function PickHistory({ onPick, onClose }) {
         ) : (
           <p className="note">Nothing yet. Make some images on the Create tab first.</p>
         )}
-        <button type="button" className="btn primary" disabled={!picked.size} onClick={() => onPick([...picked])}>
-          Add {picked.size || ''} to the collection
-        </button>
+        <div className="ai-sticky">
+          <button type="button" className="btn primary" disabled={!picked.size} onClick={() => onPick([...picked])}>
+            {picked.size ? `Add ${picked.size} to the collection` : 'Tap images to pick them'}
+          </button>
+        </div>
       </div>
     </Modal>
   );
@@ -388,7 +401,7 @@ function ArtPanel({ project, kind, title, hint, models, act, run }) {
   const cur = project[kind];
   const pending = project.pending?.[kind];
   const sources = { cover: [], banner: ['collage'], hidden: ['blur', 'none'] }[kind];
-  const label = { collage: 'Collage of your NFTs (free)', blur: 'Blurred cover (free)', none: 'No hidden image' };
+  const label = { collage: 'Collage (free)', blur: 'Blurred cover (free)', none: 'None' };
   async function file(e) {
     const f = e.target.files?.[0];
     e.target.value = '';
@@ -414,17 +427,17 @@ function ArtPanel({ project, kind, title, hint, models, act, run }) {
           // eslint-disable-next-line @next/next/no-img-element
           <img className="ai-banner-art" src={cur.url} alt="" />
         ) : (
-          <div style={{ maxWidth: 180 }}>
+          <div className="ai-art-thumb">
             <Tile url={cur.url} />
           </div>
         )
       ) : pending ? (
-        <div style={{ maxWidth: 180 }}>
+        <div className="ai-art-thumb">
           <Tile pending />
         </div>
       ) : null}
-      <div className="row gap-s">
-        <input className="input grow" maxLength={1500} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={kind === 'banner' ? 'wide candy landscape with your characters' : 'describe it'} aria-label={`${title} prompt`} />
+      <div className="ai-gen-row">
+        <input className="input" maxLength={1500} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={kind === 'banner' ? 'wide candy landscape with your characters' : 'describe it'} aria-label={`${title} prompt`} />
         <button
           type="button"
           className="btn ghost small"
@@ -437,7 +450,7 @@ function ArtPanel({ project, kind, title, hint, models, act, run }) {
           Generate
         </button>
       </div>
-      <div className="row wrap gap-s">
+      <div className="ai-btn-grid">
         {sources.map((s) => (
           <button key={s} type="button" className="btn ghost small" disabled={busy} onClick={() => act({ action: 'art', kind, source: s })}>
             {label[s]}
@@ -631,7 +644,7 @@ export default function AiProject({ id }) {
   const stackNo = project.mode === 'freeform' ? 2 : 3;
 
   return (
-    <div className="stack">
+    <div className="stack ai-page">
       <div className="ai-head">
         <a className="link" href="/ai?tab=collections">
           ← AI collections
@@ -678,9 +691,11 @@ export default function AiProject({ id }) {
       {project.mode === 'traits' && config && <TraitsEditor project={project} config={config} setConfig={setConfig} onRedo={(ref) => run({ only: ref }, 'Redo this trait')} />}
       {project.mode === 'variations' && config && <VariationsEditor config={config} setConfig={setConfig} />}
 
+      {/* Stays at the bottom of the screen while there are unsaved changes. */}
       {dirty && (
-        <div className="row">
-          <button type="button" className="btn primary grow" disabled={busy} onClick={save}>
+        <div className="ai-savebar">
+          <span className="note small">Unsaved changes</span>
+          <button type="button" className="btn primary" disabled={busy} onClick={save}>
             {busy ? 'Saving…' : 'Save changes'}
           </button>
         </div>
@@ -694,12 +709,12 @@ export default function AiProject({ id }) {
             <button type="button" className="btn primary" disabled={busy || rendering || !missingTraits} onClick={() => run({}, 'Make the trait layers')}>
               {missingTraits ? 'Make the missing traits' : 'Every trait is made'}
             </button>
-            <div className="row gap-s wrap">
-              <label className="field grow">
+            <div className="ai-size-row">
+              <label className="field">
                 <span className="label">How many NFTs</span>
                 <input className="input" inputMode="numeric" value={size} onChange={(e) => setSize(e.target.value.replace(/\D/g, ''))} placeholder="1000" />
               </label>
-              <button type="button" className="btn primary" style={{ alignSelf: 'flex-end' }} disabled={busy || rendering || missingTraits || !Number(size)} onClick={() => act({ action: 'render', size: Number(size) }).catch(() => undefined)}>
+              <button type="button" className="btn primary" disabled={busy || rendering || missingTraits || !Number(size)} onClick={() => act({ action: 'render', size: Number(size) }).catch(() => undefined)}>
                 Stack them (free)
               </button>
             </div>
@@ -708,15 +723,14 @@ export default function AiProject({ id }) {
         )}
         {project.mode === 'variations' && (
           <>
-            <div className="row gap-s wrap">
-              <label className="field grow">
+            <div className="ai-size-row">
+              <label className="field">
                 <span className="label">How many NFTs</span>
                 <input className="input" inputMode="numeric" value={size} onChange={(e) => setSize(e.target.value.replace(/\D/g, ''))} placeholder="100" />
               </label>
               <button
                 type="button"
                 className="btn ghost"
-                style={{ alignSelf: 'flex-end' }}
                 disabled={busy || !Number(size)}
                 onClick={async () => {
                   if (dirty && !(await save())) return;
@@ -729,13 +743,13 @@ export default function AiProject({ id }) {
             </div>
             {items.length > 0 && (
               <button type="button" className="btn primary" disabled={busy || !toMake} onClick={() => run({}, 'Make the NFTs')}>
-                {toMake ? `Make ${toMake.toLocaleString('en-US')} NFT${toMake === 1 ? '' : 's'}` : 'Every NFT is made or on its way'}
+                {toMake ? `Make ${toMake.toLocaleString('en-US')} NFT${toMake === 1 ? '' : 's'}` : 'All made or on their way'}
               </button>
             )}
           </>
         )}
         {project.mode === 'freeform' && (
-          <div className="row wrap gap-s">
+          <div className="ai-btns">
             <button type="button" className="btn primary" onClick={() => setPicking(true)}>
               Pick images you made
             </button>
@@ -783,8 +797,8 @@ export default function AiProject({ id }) {
         {project.zip ? (
           <>
             <p className="note">Your collection is packed and ready. Launch it on Candybook now, or download the zip.</p>
-            <div className="row wrap gap-s">
-              <a className="btn primary grow" href={`/create?ai=${project.id}`} data-umami-event="ai-launch-click">
+            <div className="ai-btns">
+              <a className="btn primary" href={`/create?ai=${project.id}`} data-umami-event="ai-launch-click">
                 Launch this collection
               </a>
               <a className="btn ghost" href={project.zip.url}>
