@@ -6942,38 +6942,49 @@ a.home-feature:hover {
   color: var(--accent);
 }
 
-/* Wallet page: the address with its copy icon */
-.wallet-addr-box {
-  min-width: 0;
-  flex: 1;
+/* Wallet page: the address with its copy icon, balances that fit, cards the full width of their column */
+.wallet-head {
+  align-items: center;
+}
+
+.wallet-head .label {
+  margin: 0;
 }
 
 .wallet-addr-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-width: 0;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 2px dashed var(--border);
 }
 
 .wallet-addr-row .addr {
+  flex: 1;
   min-width: 0;
-  word-break: break-all;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 .wallet-addr-row .icon-copy {
   flex: none;
+  background: var(--surface);
 }
 
-@media (max-width: 640px) {
-  .wallet-head {
-    flex-wrap: wrap;
-  }
+.wallet-layout .big-num {
+  font-size: clamp(26px, 2.4vw, 34px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
-  .wallet-head > .btn {
-    width: 100%;
-  }
+.wallet-layout .grid2 > .card {
+  min-width: 0;
+}
 
-  .wallet-addr-row .addr {
-    font-size: 13px;
-  }
+.wallet-layout .fit-card {
+  width: 100%;
 }

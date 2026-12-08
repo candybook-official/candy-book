@@ -18,6 +18,12 @@ const symbol = runtimeSymbol;
 function fmt(n, max = 4) {
   return Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: max });
 }
+/** Big balances in short form so they fit their card (48,706,404.08 → 48.71M); the exact amount is in the tooltip. */
+function compact(n, max = 4) {
+  const v = Number(n || 0);
+  if (Math.abs(v) < 100_000) return fmt(v, max);
+  return v.toLocaleString(undefined, { notation: 'compact', maximumFractionDigits: 2 });
+}
 function usd(n) {
   return Number(n || 0).toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
 }
@@ -98,18 +104,16 @@ function Signed() {
   return (
     <div className="wallet-layout">
       <div className="stack">
-        <div className="card">
+        <div className="card stack gap-s">
           <div className="row between wallet-head">
-            <div className="wallet-addr-box">
-              <p className="label">Your wallet</p>
-              <span className="wallet-addr-row">
-                <code className="addr">{address}</code>
-                <CopyButton text={address} label="Copy wallet address" />
-              </span>
-            </div>
-            <button type="button" className="btn ghost" onClick={refresh} disabled={loading}>
+            <p className="label">Your wallet</p>
+            <button type="button" className="btn ghost small-btn" onClick={refresh} disabled={loading}>
               {loading ? 'Refreshing…' : 'Refresh'}
             </button>
+          </div>
+          <div className="wallet-addr-row">
+            <code className="addr">{address}</code>
+            <CopyButton text={address} label="Copy wallet address" />
           </div>
         </div>
 
@@ -118,12 +122,16 @@ function Signed() {
         <div className="grid2">
           <div className="card">
             <p className="label">SOL</p>
-            <p className="big-num">{fmt(balances?.sol)}</p>
+            <p className="big-num" title={fmt(balances?.sol, 9)}>
+              {compact(balances?.sol)}
+            </p>
             <p className="note">{usd(balances?.solUsd)}</p>
           </div>
           <div className="card">
             <p className="label">${symbol}</p>
-            <p className="big-num">{fmt(balances?.token, 2)}</p>
+            <p className="big-num" title={fmt(balances?.token, 6)}>
+              {compact(balances?.token, 2)}
+            </p>
             <p className="note">{usd(balances?.tokenUsd)}</p>
           </div>
         </div>
