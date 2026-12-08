@@ -937,14 +937,7 @@ function ReviewStep({ collection, preview, wallet, onPaid, onEdit, onReupload, o
                 </td>
               </tr>
               <tr className="total">
-                <td>
-                  Launch fee
-                  {quote.launchFeePer1000Usd != null && (
-                    <span className="note small block">
-                      {usd(quote.launchFeePer1000Usd)} per 1,000 NFTs × {quote.launchFeeBlocks}
-                    </span>
-                  )}
-                </td>
+                <td>Platform fee</td>
                 <td>
                   {quote.launchFeeTokens} ${symbol} <span className="note small">≈ {usd(quote.launchFeeUsd)}</span>
                 </td>

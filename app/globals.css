@@ -6941,3 +6941,39 @@ a.home-feature:hover {
 .name-hint.ok {
   color: var(--accent);
 }
+
+/* Wallet page: the address with its copy icon */
+.wallet-addr-box {
+  min-width: 0;
+  flex: 1;
+}
+
+.wallet-addr-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wallet-addr-row .addr {
+  min-width: 0;
+  word-break: break-all;
+}
+
+.wallet-addr-row .icon-copy {
+  flex: none;
+}
+
+@media (max-width: 640px) {
+  .wallet-head {
+    flex-wrap: wrap;
+  }
+
+  .wallet-head > .btn {
+    width: 100%;
+  }
+
+  .wallet-addr-row .addr {
+    font-size: 13px;
+  }
+}

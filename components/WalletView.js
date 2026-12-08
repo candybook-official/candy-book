@@ -2,6 +2,7 @@
 
 import { runtimeSymbol } from './runtime';
 import { SignInCard } from './SignInGate';
+import CopyButton from './CopyButton';
 import { useCallback, useEffect, useState } from 'react';
 import { usePrivy } from '@privy-io/react-auth';
 import { useExportWallet } from '@privy-io/react-auth/solana';
@@ -98,10 +99,13 @@ function Signed() {
     <div className="wallet-layout">
       <div className="stack">
         <div className="card">
-          <div className="row between">
-            <div>
+          <div className="row between wallet-head">
+            <div className="wallet-addr-box">
               <p className="label">Your wallet</p>
-              <code className="addr">{address}</code>
+              <span className="wallet-addr-row">
+                <code className="addr">{address}</code>
+                <CopyButton text={address} label="Copy wallet address" />
+              </span>
             </div>
             <button type="button" className="btn ghost" onClick={refresh} disabled={loading}>
               {loading ? 'Refreshing…' : 'Refresh'}
