@@ -7031,3 +7031,414 @@ a.home-feature:hover {
 .wallet-layout .fit-card {
   width: 100%;
 }
+
+/* ── AI generator ── */
+/* The header's AI Generator link: a candy pill that stands out from the other links. */
+.nav a.nav-ai {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 2px solid var(--outline);
+  background: linear-gradient(110deg, #FF8FC2, #B9A6FF 45%, #7FE3C4 90%);
+  background-size: 200% 100%;
+  color: #3A2140;
+  box-shadow: 0 3px 0 var(--outline);
+  animation: ai-shine 5s ease-in-out infinite;
+}
+
+.nav a.nav-ai::after {
+  display: none;
+}
+
+.nav a.nav-ai:hover,
+.nav a.nav-ai.on {
+  color: #3A2140;
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0 var(--outline);
+}
+
+.nav.vertical a.nav-ai {
+  padding: 8px 16px;
+}
+
+@keyframes ai-shine {
+  50% {
+    background-position: 100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav a.nav-ai {
+    animation: none;
+  }
+}
+
+.ai-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.ai-credits {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 16px;
+  border-radius: 999px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  font-weight: 600;
+}
+
+.ai-credits b {
+  font-family: Fredoka, system-ui, sans-serif;
+  font-size: 18px;
+}
+
+.ai-layout {
+  display: grid;
+  grid-template-columns: minmax(300px, 420px) 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.ai-layout > *,
+.ai-head > * {
+  min-width: 0;
+}
+
+.ai-search {
+  display: flex;
+  gap: 8px;
+}
+
+.ai-search .input:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.ai-search select.input {
+  flex: none;
+  max-width: 45%;
+}
+
+.ai-models {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.ai-model {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 14px;
+  border: 2px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ai-model.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg));
+}
+
+.ai-model img,
+.ai-model .ai-model-dot {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 10px;
+  object-fit: cover;
+  background: linear-gradient(140deg, #FFD3E6, #D9C8FF 55%, #BDF2E1);
+}
+
+.ai-model-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-model-price {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ai-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ai-tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1.5px solid var(--border);
+}
+
+.ai-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.ai-grid.small {
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+
+.ai-tile {
+  position: relative;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ai-tile .ai-img {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 16px;
+  border: 2px solid var(--border);
+  background: repeating-conic-gradient(var(--bg) 0% 25%, var(--surface) 0% 50%) 50% / 18px 18px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ai-tile .ai-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ai-tile.picked .ai-img {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.ai-tile figcaption {
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-wait {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: center;
+  padding: 8px;
+}
+
+.ai-wait.bad {
+  color: #C2334D;
+}
+
+.ai-spin {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  animation: ai-spin 0.9s linear infinite;
+}
+
+@keyframes ai-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+.ai-check {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 24px;
+  height: 24px;
+  accent-color: var(--accent);
+}
+
+.ai-cost {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--bg);
+  font-size: 14px;
+}
+
+.ai-cost b {
+  font-family: Fredoka, system-ui, sans-serif;
+  font-size: 17px;
+}
+
+.ai-layer {
+  border: 2px solid var(--border);
+  border-radius: 18px;
+  padding: 14px;
+  background: var(--surface);
+}
+
+.ai-opt {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 10px 0;
+  border-top: 1.5px dashed var(--border);
+}
+
+.ai-opt:first-of-type {
+  border-top: 0;
+}
+
+.ai-opt .ai-img {
+  border-radius: 12px;
+}
+
+.ai-row-inputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.ai-box {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ai-layer .input,
+.ai-opt .input,
+.ai-box .input {
+  min-width: 0;
+  width: 100%;
+}
+
+.ai-layer .row > .input,
+.ai-layer .row > select.input {
+  width: auto;
+}
+
+.ai-layer .row > .input.grow {
+  flex: 1 1 140px;
+}
+
+.ai-box .input {
+  min-height: 36px;
+  padding: 0 8px;
+}
+
+.ai-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.ai-banner-art {
+  width: 100%;
+  aspect-ratio: 3 / 1;
+  border-radius: 16px;
+  border: 2px solid var(--border);
+  object-fit: cover;
+  background: var(--bg);
+}
+
+.ai-launch {
+  background: linear-gradient(120deg, #FFE1EF, #E6DDFF 55%, #D4F7EA);
+  color: #3A2140;
+  border-color: var(--outline);
+}
+
+.ai-progress {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--bg);
+  overflow: hidden;
+  border: 2px solid var(--border);
+}
+
+.ai-progress > span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #FF8FC2, #B9A6FF, #7FE3C4);
+}
+
+@media (max-width: 860px) {
+  .ai-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ai-row-inputs {
+    grid-template-columns: 70px auto;
+    justify-content: start;
+  }
+  .ai-row-inputs > :first-child {
+    grid-column: 1 / -1;
+  }
+  .ai-opt {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+}
+
+/* With the AI Generator pill the header needs more room: tighten the links on smaller laptops, then
+   switch to the menu button before the bar would wrap onto two rows. */
+@media (max-width: 1440px) {
+  .topbar.app > .nav {
+    gap: 14px;
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 1320px) {
+  .topbar.app > .nav {
+    gap: 11px;
+    font-size: 15px;
+  }
+  .topbar.app > .nav a.nav-ai {
+    padding: 4px 11px;
+  }
+}
+
+@media (max-width: 1279px) {
+  .topbar.app > .nav,
+  .topbar.app .desktop-only {
+    display: none;
+  }
+  .menu-btn {
+    display: inline-flex;
+  }
+  .topbar.app {
+    flex-wrap: nowrap;
+  }
+}

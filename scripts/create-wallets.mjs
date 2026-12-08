@@ -12,6 +12,7 @@ const names = [
   ['POOL', 'holds bonding-curve pool NFTs and tokens'],
   ['DEPLOYER', 'pays SOL rent to deploy Candy Machines'],
   ['MARKET', 'holds listed NFTs and the tokens locked in offers'],
+  ['AI_VAULT', 'receives every AI generator credit top-up'],
 ];
 
 const only = process.argv.slice(2).map((a) => a.toUpperCase());
@@ -22,5 +23,6 @@ for (const [name, purpose] of chosen) {
   const kp = Keypair.generate();
   console.log(`# ${name}: ${purpose}`);
   console.log(`# address ${kp.publicKey.toBase58()}`);
+  if (name === 'AI_VAULT') console.log(`${name}_PUBLIC_KEY=${kp.publicKey.toBase58()}`);
   console.log(`${name}_SECRET_KEY=${bs58.encode(kp.secretKey)}\n`);
 }

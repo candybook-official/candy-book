@@ -19,4 +19,7 @@ export async function register() {
   // Discord holder roles: re-checks linked wallets and updates roles.
   const { ensureDiscordWorker } = await import('./lib/discord');
   ensureDiscordWorker();
+  // AI generator: sends queued runs, collects results, refunds failures, adds paid credits, removes expired files.
+  const { ensureAiWorker } = await import('./lib/ai');
+  ensureAiWorker();
 }

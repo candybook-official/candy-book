@@ -1,0 +1,529 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Modal, useApi, useMe } from '../client';
+import { SignInCard } from '../SignInGate';
+import Loader from '../Loader';
+import { CostLine, CreditsBar, ImagePick, ModelFields, ModelList, Tile, cleanValues, money, useCharge, usePoll } from './shared';
+
+// The AI Generator page: make images, build collections, train styles, see past runs.
+
+const TABS = [
+  { id: 'create', label: 'Create' },
+  { id: 'collections', label: 'Collections' },
+  { id: 'styles', label: 'Styles' },
+  { id: 'history', label: 'History' },
+];
+
+const MODES = [
+  { id: 'traits', title: 'Trait layers', text: 'The AI draws each trait (backgrounds, bodies, hats…) as its own layer; we stack them into every NFT with exact attributes and rarity.' },
+  { id: 'variations', title: 'Prompt variations', text: 'One prompt template with lists of options; every NFT is its own image. Review them all and re-roll any you don’t like.' },
+  { id: 'freeform', title: 'Pick your images', text: '1/1s and small sets: pick images you made (or upload your own) and type each one’s traits.' },
+];
+
+/** Adds images to a freeform collection (or a new one). */
+function AddToCollection({ files, onClose }) {
+  const api = useApi();
+  const router = useRouter();
+  const [list, setList] = useState(null);
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    api('/api/ai/projects')
+      .then((r) => setList(r.projects.filter((p) => p.mode === 'freeform')))
+      .catch((e) => setError(e.message));
+  }, [api]);
+  async function add(id) {
+    setBusy(true);
+    setError('');
+    try {
+      let pid = id;
+      if (!pid) pid = (await api('/api/ai/projects', { method: 'POST', body: { name, mode: 'freeform' } })).project.id;
+      await api(`/api/ai/projects/${pid}/action`, { method: 'POST', body: { action: 'add', files } });
+      router.push(`/ai/collections/${pid}`);
+    } catch (e) {
+      setError(e.message);
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal title={`Add ${files.length} image${files.length === 1 ? '' : 's'} to a collection`} onClose={onClose}>
+      <div className="stack">
+        {!list ? (
+          <Loader />
+        ) : (
+          list.map((p) => (
+            <button key={p.id} type="button" className="btn ghost" disabled={busy} onClick={() => add(p.id)}>
+              {p.name} · {p.items} NFTs
+            </button>
+          ))
+        )}
+        <div className="field">
+          <span className="label">Or start a new collection</span>
+          <div className="row gap-s">
+            <input className="input grow" maxLength={32} placeholder="Collection name" value={name} onChange={(e) => setName(e.target.value)} />
+            <button type="button" className="btn primary" disabled={busy || !name.trim()} onClick={() => add(null)}>
+              {busy ? 'Adding…' : 'Create'}
+            </button>
+          </div>
+        </div>
+        {error && <p className="error">{error}</p>}
+      </div>
+    </Modal>
+  );
+}
+
+function JobTiles({ jobs, picked, onPick }) {
+  return (
+    <div className="ai-grid">
+      {jobs.flatMap((j) =>
+        j.images.length
+          ? j.images.map((im, i) => (
+              <Tile key={`${j.id}-${i}`} url={im.url} caption={j.prompt} picked={picked?.has(im.file)} onClick={onPick ? () => onPick(im.file) : undefined}>
+                <a className="link-btn small" href={`${im.url}&dl=${encodeURIComponent(`candybook-ai-${j.id.slice(0, 8)}-${i}.${im.file.split('.').pop()}`)}`}>
+                  Download
+                </a>
+              </Tile>
+            ))
+          : [<Tile key={j.id} pending={j.status === 'QUEUED' || j.status === 'RUNNING'} error={j.status === 'FAILED' ? j.error || 'Failed' : null} caption={j.status === 'FAILED' ? j.error : j.prompt} />]
+      )}
+    </div>
+  );
+}
+
+function useStyles(api) {
+  const [styles, setStyles] = useState([]);
+  useEffect(() => {
+    api('/api/ai/styles')
+      .then((r) => setStyles(r.styles.filter((s) => s.status === 'READY')))
+      .catch(() => undefined);
+  }, [api]);
+  return styles;
+}
+
+function CreateTab({ data, reload, onCollections }) {
+  const api = useApi();
+  const styles = useStyles(api);
+  const [modelId, setModelId] = useState(() => data.models[0]?.id ?? '');
+  const model = data.models.find((m) => m.id === modelId);
+  const [values, setValues] = useState({});
+  const [style, setStyle] = useState('');
+  const [quote, setQuote] = useState(null);
+  const [qErr, setQErr] = useState('');
+  const [needs, setNeeds] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [jobs, setJobs] = useState([]);
+  const [picked, setPicked] = useState(new Set());
+  const [adding, setAdding] = useState(false);
+  const [charge, chargeUi] = useCharge();
+
+  const body = useMemo(() => ({ model: modelId, input: cleanValues(values), style: style || null }), [modelId, values, style]);
+
+  // Live price.
+  const seq = useRef(0);
+  useEffect(() => {
+    if (!model) return;
+    const n = ++seq.current;
+    setQErr('');
+    setNeeds(false);
+    const t = setTimeout(() => {
+      api('/api/ai/quote', { method: 'POST', body })
+        .then((q) => n === seq.current && setQuote(q))
+        .catch((e) => {
+          if (n !== seq.current) return;
+          setQuote(null);
+          if (/required/.test(e.message)) setNeeds(true);
+          else setQErr(e.message);
+        });
+    }, 400);
+    return () => clearTimeout(t);
+  }, [api, body, model]);
+
+  const pending = jobs.some((j) => j.status === 'QUEUED' || j.status === 'RUNNING');
+  usePoll(
+    async () => {
+      const ids = jobs.filter((j) => j.status === 'QUEUED' || j.status === 'RUNNING').map((j) => j.id);
+      if (!ids.length) return;
+      const r = await api(`/api/ai/jobs?ids=${ids.join(',')}`).catch(() => null);
+      if (!r) return;
+      const by = new Map(r.jobs.map((j) => [j.id, j]));
+      setJobs((list) => list.map((j) => by.get(j.id) ?? j));
+      if (r.jobs.some((j) => j.status === 'FAILED')) reload();
+    },
+    2500,
+    pending
+  );
+
+  async function go() {
+    setError('');
+    if (!quote) return;
+    if (!quote.enough) {
+      await charge(quote, 'Generate');
+      return;
+    }
+    setBusy(true);
+    try {
+      const r = await api('/api/ai/generate', { method: 'POST', body });
+      setJobs((l) => [r.job, ...l]);
+      reload();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const togglePick = (f) =>
+    setPicked((s) => {
+      const n = new Set(s);
+      if (n.has(f)) n.delete(f);
+      else n.add(f);
+      return n;
+    });
+
+  if (!data.models.length) return <p className="note card">No models are available right now. Check back soon.</p>;
+  const usable = styles.filter(() => model?.takesLoras);
+  const made = jobs.some((j) => j.images.length);
+
+  return (
+    <div className="ai-layout">
+      <div className="card stack">
+        <h2 className="section-title">Model</h2>
+        <ModelList
+          models={data.models}
+          value={modelId}
+          onPick={(m) => {
+            setModelId(m.id);
+            setValues({});
+            if (!m.takesLoras) setStyle('');
+          }}
+        />
+        {model && (
+          <>
+            {model.description && <p className="note small">{model.description.slice(0, 220)}</p>}
+            {usable.length > 0 && (
+              <label className="field">
+                <span className="label">Your style</span>
+                <select className="input" value={style} onChange={(e) => setStyle(e.target.value)}>
+                  <option value="">None</option>
+                  {usable.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <ModelFields fields={model.fields} value={values} onChange={setValues} />
+            {needs ? <p className="note small">Fill in the fields marked * to see the price.</p> : <CostLine quote={quote} error={qErr} loading />}
+            {error && <p className="error">{error}</p>}
+            <button type="button" className="btn primary" disabled={busy || !quote} onClick={go} data-umami-event="ai-generate">
+              {busy ? 'Starting…' : 'Generate'}
+            </button>
+          </>
+        )}
+      </div>
+      <div className="stack">
+        {jobs.length ? (
+          <div className="card stack">
+            <div className="row between wrap gap-s">
+              <h2 className="section-title">Results</h2>
+              {picked.size > 0 && (
+                <button type="button" className="btn primary small" onClick={() => setAdding(true)}>
+                  Add {picked.size} to a collection
+                </button>
+              )}
+            </div>
+            <p className="note small">Tap images to pick them for a collection. Only you can see them.</p>
+            <JobTiles jobs={jobs} picked={picked} onPick={togglePick} />
+          </div>
+        ) : (
+          <div className="card stack center-text">
+            <p className="done-mark" aria-hidden="true">✦</p>
+            <p className="note">Pick a model, describe what you want and press Generate. Your images show up here.</p>
+          </div>
+        )}
+        {made && (
+          <div className="card stack ai-launch">
+            <h2 className="section-title">Turn it into a collection</h2>
+            <p className="note">Make a whole NFT collection with the same look, add a cover and banner, then launch it on Candybook in a few clicks.</p>
+            <button type="button" className="btn primary" onClick={onCollections}>
+              Make a collection
+            </button>
+          </div>
+        )}
+      </div>
+      {adding && <AddToCollection files={[...picked]} onClose={() => setAdding(false)} />}
+      {chargeUi}
+    </div>
+  );
+}
+
+function CollectionsTab() {
+  const api = useApi();
+  const router = useRouter();
+  const [list, setList] = useState(null);
+  const [name, setName] = useState('');
+  const [mode, setMode] = useState('traits');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    api('/api/ai/projects')
+      .then((r) => setList(r.projects))
+      .catch((e) => setError(e.message));
+  }, [api]);
+  async function create(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const r = await api('/api/ai/projects', { method: 'POST', body: { name, mode } });
+      router.push(`/ai/collections/${r.project.id}`);
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="stack">
+      <form className="card stack" onSubmit={create}>
+        <h2 className="section-title">New collection</h2>
+        <label className="field">
+          <span className="label">Name</span>
+          <input className="input" maxLength={32} value={name} onChange={(e) => setName(e.target.value)} placeholder="Candy Critters" />
+        </label>
+        <div className="stack gap-s" role="radiogroup" aria-label="How to make it">
+          {MODES.map((m) => (
+            <label key={m.id} className={`ai-model${mode === m.id ? ' on' : ''}`} style={{ alignItems: 'flex-start' }}>
+              <input type="radio" name="mode" value={m.id} checked={mode === m.id} onChange={() => setMode(m.id)} />
+              <span className="stack tight">
+                <b>{m.title}</b>
+                <span className="note small">{m.text}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+        {error && <p className="error">{error}</p>}
+        <button type="submit" className="btn primary" disabled={busy || !name.trim()}>
+          {busy ? 'Creating…' : 'Start'}
+        </button>
+      </form>
+      {list === null ? (
+        <Loader />
+      ) : list.length ? (
+        <div className="ai-grid">
+          {list.map((p) => (
+            <Tile key={p.id} url={p.thumb} caption={`${p.name} · ${p.items} NFTs${p.ready ? ' · ready' : ''}`} onClick={() => router.push(`/ai/collections/${p.id}`)} />
+          ))}
+        </div>
+      ) : (
+        <p className="note">No collections yet.</p>
+      )}
+    </div>
+  );
+}
+
+function StylesTab() {
+  const api = useApi();
+  const [data, setData] = useState(null);
+  const [name, setName] = useState('');
+  const [trigger, setTrigger] = useState('');
+  const [files, setFiles] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [charge, chargeUi] = useCharge();
+  const load = useCallback(() => {
+    api('/api/ai/styles')
+      .then(setData)
+      .catch((e) => setError(e.message));
+  }, [api]);
+  useEffect(load, [load]);
+  usePoll(load, 8000, Boolean(data?.styles.some((s) => s.status === 'TRAINING')));
+
+  async function train(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const body = { name, trigger, files };
+      const q = await api('/api/ai/styles', { method: 'POST', body: { ...body, quote: true } });
+      if (!(await charge(q.quote, 'Train this style'))) return;
+      await api('/api/ai/styles', { method: 'POST', body });
+      setName('');
+      setTrigger('');
+      setFiles([]);
+      load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function remove(id) {
+    try {
+      await api(`/api/ai/styles?id=${id}`, { method: 'DELETE' });
+      load();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+  if (!data) return error ? <p className="error">{error}</p> : <Loader />;
+  return (
+    <div className="ai-layout">
+      <form className="card stack" onSubmit={train}>
+        <h2 className="section-title">Train your style</h2>
+        {!data.training ? (
+          <p className="note">Style training isn&apos;t available yet. Check back soon.</p>
+        ) : (
+          <>
+            <p className="note small">Upload 4 to 50 of your own artworks in one style. Then pick the style with any model marked “Styles” and everything you make looks like your art.</p>
+            <label className="field">
+              <span className="label">Style name</span>
+              <input className="input" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder="My candy style" />
+            </label>
+            <label className="field">
+              <span className="label">Trigger word</span>
+              <input className="input mono" maxLength={24} value={trigger} onChange={(e) => setTrigger(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))} placeholder="mycandy" />
+              <span className="note small">A made-up word that switches the style on in prompts.</span>
+            </label>
+            <ImagePick value={files} onChange={setFiles} multiple max={50} label="Add your images" />
+            {error && <p className="error">{error}</p>}
+            <button type="submit" className="btn primary" disabled={busy || files.length < 4 || !name.trim() || trigger.length < 3}>
+              {busy ? 'Working…' : 'Train style'}
+            </button>
+          </>
+        )}
+      </form>
+      <div className="card stack">
+        <h2 className="section-title">Your styles</h2>
+        {data.styles.length ? (
+          data.styles.map((s) => (
+            <div key={s.id} className="row between wrap gap-s">
+              <span>
+                <b>{s.name}</b> <span className="note small mono">{s.trigger}</span>
+              </span>
+              <span className="row gap-s">
+                <span className="pill-s">{s.status === 'TRAINING' ? 'Training…' : s.status === 'READY' ? 'Ready' : 'Failed (credits returned)'}</span>
+                {s.status !== 'TRAINING' && (
+                  <button type="button" className="link-btn small" onClick={() => remove(s.id)}>
+                    Delete
+                  </button>
+                )}
+              </span>
+            </div>
+          ))
+        ) : (
+          <p className="note">No styles yet.</p>
+        )}
+      </div>
+      {chargeUi}
+    </div>
+  );
+}
+
+function HistoryTab() {
+  const api = useApi();
+  const [jobs, setJobs] = useState(null);
+  const [page, setPage] = useState(1);
+  const [more, setMore] = useState(false);
+  const [picked, setPicked] = useState(new Set());
+  const [adding, setAdding] = useState(false);
+  useEffect(() => {
+    api(`/api/ai/jobs?page=${page}`)
+      .then((r) => {
+        setJobs((l) => (page === 1 ? r.jobs : [...(l ?? []), ...r.jobs]));
+        setMore(r.jobs.length === 24);
+      })
+      .catch(() => setJobs((l) => l ?? []));
+  }, [api, page]);
+  if (!jobs) return <Loader />;
+  return (
+    <div className="card stack">
+      <div className="row between wrap gap-s">
+        <p className="note small">Everything you made in the last 30 days. Only you can see it.</p>
+        {picked.size > 0 && (
+          <button type="button" className="btn primary small" onClick={() => setAdding(true)}>
+            Add {picked.size} to a collection
+          </button>
+        )}
+      </div>
+      {jobs.length ? (
+        <JobTiles
+          jobs={jobs}
+          picked={picked}
+          onPick={(f) =>
+            setPicked((s) => {
+              const n = new Set(s);
+              if (n.has(f)) n.delete(f);
+              else n.add(f);
+              return n;
+            })
+          }
+        />
+      ) : (
+        <p className="note">Nothing yet.</p>
+      )}
+      {more && (
+        <button type="button" className="btn ghost" onClick={() => setPage((p) => p + 1)}>
+          Load more
+        </button>
+      )}
+      {adding && <AddToCollection files={[...picked]} onClose={() => setAdding(false)} />}
+    </div>
+  );
+}
+
+export default function AiStudio() {
+  const me = useMe();
+  const api = useApi();
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const [tab, setTab] = useState('create');
+
+  const load = useCallback(() => {
+    api('/api/ai/studio')
+      .then(setData)
+      .catch((e) => setError(e.message));
+  }, [api]);
+  useEffect(() => {
+    if (me.authenticated && me.wallet) load();
+  }, [me.authenticated, me.wallet, load]);
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get('tab');
+    if (TABS.some((x) => x.id === t)) setTab(t);
+  }, []);
+  const pickTab = (t) => {
+    setTab(t);
+    window.history.replaceState(null, '', t === 'create' ? '/ai' : `/ai?tab=${t}`);
+  };
+
+  if (!me.ready) return <Loader page />;
+  if (!me.authenticated) return <SignInCard title="Sign in to use the AI Generator" text="Make art, build a whole NFT collection and launch it on Candybook." />;
+  if (error && !data) return <p className="error">{error}</p>;
+  if (!data) return <Loader page label="Opening the AI Generator" />;
+
+  return (
+    <div className="stack">
+      <div className="ai-head">
+        <div className="raffle-tabs" role="tablist">
+          {TABS.map((t) => (
+            <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={`raffle-tab${tab === t.id ? ' on' : ''}`} onClick={() => pickTab(t.id)}>
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <CreditsBar balance={data.account.balance} minUsd={data.minTopupUsd} onChanged={load} />
+      </div>
+      {!data.available && <p className="warn">The AI Generator is getting ready. Check back soon.</p>}
+      {tab === 'create' && <CreateTab data={data} reload={load} onCollections={() => pickTab('collections')} />}
+      {tab === 'collections' && <CollectionsTab />}
+      {tab === 'styles' && <StylesTab />}
+      {tab === 'history' && <HistoryTab />}
+    </div>
+  );
+}
+
+export { money };

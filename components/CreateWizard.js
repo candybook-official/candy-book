@@ -684,6 +684,57 @@ export function BannerCard({ collection, onChanged }) {
 }
 
 // ── 2. upload ──
+/** Collections made in the AI generator with a zip ready: attach one instead of uploading. */
+function AiZipPick({ collection, onChanged }) {
+  const api = useApi();
+  const [list, setList] = useState(null);
+  const [pick, setPick] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    api('/api/ai/projects?ready=1')
+      .then((r) => {
+        setList(r.projects);
+        const want = new URLSearchParams(window.location.search).get('ai');
+        setPick(r.projects.find((p) => p.id === want)?.id ?? r.projects[0]?.id ?? '');
+      })
+      .catch(() => setList([]));
+  }, [api]);
+  if (!list?.length) return null;
+  async function use() {
+    setBusy(true);
+    setError('');
+    try {
+      await api(`/api/ai/projects/${pick}/action`, { method: 'POST', body: { action: 'attach', collectionId: collection.id } });
+      const r = await api(`/api/collections/${collection.id}`);
+      onChanged(r.collection);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="card stack ai-launch">
+      <h2 className="section-title">Use your AI collection</h2>
+      <p className="note">Made it in the AI Generator? Use its zip here, no upload needed.</p>
+      <div className="row wrap">
+        <select className="input grow" value={pick} onChange={(e) => setPick(e.target.value)} aria-label="AI collection">
+          {list.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name} · {p.size.toLocaleString('en-US')} NFTs
+            </option>
+          ))}
+        </select>
+        <button type="button" className="btn primary" disabled={busy || !pick} onClick={use}>
+          {busy ? 'Adding…' : 'Use this collection'}
+        </button>
+      </div>
+      {error && <p className="error">{error}</p>}
+    </div>
+  );
+}
+
 function UploadStep({ collection, onChanged, onEdit }) {
   const upload = useUpload();
   const [progress, setProgress] = useState(null);
@@ -709,6 +760,7 @@ function UploadStep({ collection, onChanged, onEdit }) {
   const checking = collection.status === 'CHECKING';
   return (
     <div className="stack">
+      {!checking && progress == null && <AiZipPick collection={collection} onChanged={onChanged} />}
       <div className="card stack">
         <div className="row between">
           <h2 className="section-title">Upload your collection</h2>
@@ -1069,7 +1121,8 @@ export default function CreateWizard() {
     setEditing(false);
     if (!idRef.current) {
       idRef.current = c.id;
-      window.history.replaceState(null, '', `/create?id=${c.id}`);
+      const ai = new URLSearchParams(window.location.search).get('ai');
+      window.history.replaceState(null, '', `/create?id=${c.id}${ai ? `&ai=${encodeURIComponent(ai)}` : ''}`);
     }
     load(c.id);
   }

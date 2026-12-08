@@ -9,6 +9,7 @@ const MENU = [
   { href: '/', label: 'Explore' },
   { href: '/market', label: 'Marketplace' },
   { href: '/raffles', label: 'Raffles' },
+  { href: '/ai', label: 'AI Generator' },
   { href: '/create', label: 'Create' },
   { href: '/dashboard', label: 'Dashboard', creators: true }, // creators only (see FooterMenu)
   { href: process.env.NEXT_PUBLIC_DOCS_URL || '/docs', label: 'Docs' },
