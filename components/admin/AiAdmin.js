@@ -35,6 +35,13 @@ export default function AiAdmin() {
     const t = setTimeout(load, 250);
     return () => clearTimeout(t);
   }, [load]);
+  // Follow a running sync.
+  const syncing = Boolean(data?.sync?.running);
+  useEffect(() => {
+    if (!syncing) return;
+    const t = setInterval(load, 3000);
+    return () => clearInterval(t);
+  }, [syncing, load]);
 
   async function send(body) {
     setBusy(true);
@@ -130,8 +137,8 @@ export default function AiAdmin() {
         <div className="row between wrap gap-s">
           <h2 className="section-title">Models</h2>
           <span className="row wrap gap-s">
-            <button type="button" className="btn ghost small" disabled={busy} onClick={() => send({ action: 'sync' })}>
-              {busy ? 'Working…' : 'Sync models and prices'}
+            <button type="button" className="btn ghost small" disabled={busy || syncing} onClick={() => send({ action: 'sync' })}>
+              {syncing ? 'Syncing…' : 'Sync models and prices'}
             </button>
             <button
               type="button"
@@ -155,6 +162,18 @@ export default function AiAdmin() {
           {data.counts.total} models · {data.counts.enabled} on · {data.counts.priceable} can be priced
           {data.counts.synced ? ` · synced ${new Date(data.counts.synced).toLocaleString()}` : ' · never synced: press Sync'}. Models billed by running time can&apos;t be priced before a run and stay off.
         </p>
+        {syncing ? (
+          <p className="note">
+            Syncing in the background ({data.sync.stage === 'prices' ? 'reading prices' : `${data.sync.found} models so far`}). This takes a few minutes; you can leave this page.
+          </p>
+        ) : (
+          data.sync?.result && (
+            <p className={data.sync.result.errors?.length ? 'warn' : 'note'}>
+              Last sync: {data.sync.result.synced} models, {data.sync.result.priced} can be priced.
+              {data.sync.result.errors?.length ? ` Problems: ${data.sync.result.errors.join('; ')}` : ''}
+            </p>
+          )
+        )}
         {msg && <p className="note">{msg}</p>}
         {error && <p className="error">{error}</p>}
         <div className="row wrap gap-s">

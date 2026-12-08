@@ -2,10 +2,9 @@ import { route } from '../../../../lib/api';
 import { audit, requireAdmin } from '../../../../lib/admin';
 import { AiError } from '../../../../lib/ai/errors';
 import { aiAdmin, saveAiSettings } from '../../../../lib/ai/admin';
-import { setAllEnabled, setModelEnabled, setModelSort, syncCatalog } from '../../../../lib/ai/catalog';
+import { setAllEnabled, setModelEnabled, setModelSort, startSync } from '../../../../lib/ai/catalog';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 600;
 
 const filters = (sp) => ({ q: (sp.get('q') || '').slice(0, 80), category: (sp.get('category') || '').slice(0, 40), state: sp.get('state') || '' });
 
@@ -20,7 +19,7 @@ export const GET = route(
 
 /**
  * Body: { action, ... }
- *   sync                          pull models and prices from the provider
+ *   sync                          start pulling models and prices from the provider (runs in the background)
  *   toggle { id, enabled }        one model on / off
  *   all { enabled, category? }    every priceable model on, or everything off
  *   sort { id, sort }             higher shows first
@@ -33,14 +32,8 @@ export const POST = route(
     const sp = new URL(request.url).searchParams;
     let note = null;
     if (b.action === 'sync') {
-      let r;
-      try {
-        r = await syncCatalog();
-      } catch (e) {
-        throw new AiError(e.message);
-      }
-      note = `Synced ${r.synced} models, ${r.priced} can be priced.${r.errors.length ? ` Problems: ${r.errors.join('; ')}` : ''}`;
-      await audit(user, 'ai.sync', null, r);
+      startSync();
+      await audit(user, 'ai.sync', null, null);
     } else if (b.action === 'toggle') {
       const r = await setModelEnabled(String(b.id ?? ''), Boolean(b.enabled));
       if (!r.ok) throw new AiError(r.reason);
