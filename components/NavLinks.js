@@ -17,7 +17,6 @@ const LINKS = [
   { href: '/ai', label: 'AI Generator', match: (p) => p === '/ai' || p.startsWith('/ai/'), special: true },
   { href: '/create', label: 'Create', match: (p) => p.startsWith('/create') },
   DASHBOARD,
-  { href: DOCS_HREF, label: 'Docs', match: (p) => p.startsWith('/docs'), external: true },
   { href: '/wallet', label: 'Wallet', match: (p) => p.startsWith('/wallet'), signedIn: true },
 ];
 
@@ -35,7 +34,7 @@ export default function NavLinks({ vertical = false }) {
         const on = l.match(path);
         const cls = [l.special ? 'nav-ai' : '', on ? 'on' : ''].filter(Boolean).join(' ');
         const props = { className: cls || undefined, 'aria-current': on ? 'page' : undefined };
-        // Docs may be on another host, so it's a plain link.
+        // A link to another host is a plain link.
         if (l.special) {
           return (
             <Link key={l.href} href={l.href} {...props}>
