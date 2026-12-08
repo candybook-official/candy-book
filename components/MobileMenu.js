@@ -7,8 +7,8 @@ import { MenuProfile, MenuSignOut } from './MenuAccount';
 import SearchButton from './SearchButton';
 
 /** Phones and tablets: a menu button (right of the theme button) that opens the menu: your profile on top,
- * the pages and search, then sign out at the bottom. */
-export default function MobileMenu() {
+ * the pages and search, then sign out at the bottom. The DAO passes its own pages (`nav`) and a link home (`extra`). */
+export default function MobileMenu({ nav = null, search = true, extra = null, base = '' }) {
   const [open, setOpen] = useState(false);
   const box = useRef(null);
   const path = usePathname();
@@ -35,12 +35,13 @@ export default function MobileMenu() {
       </button>
       {open && (
         <div id="mobile-menu-panel" className="menu-panel">
-          <MenuProfile />
+          <MenuProfile base={base} />
           <div className="menu-nav">
-            <NavLinks vertical />
+            {nav ?? <NavLinks vertical />}
             {/* search sits at the right end of the last menu row */}
-            <SearchButton onOpen={() => setOpen(false)} />
+            {search && <SearchButton onOpen={() => setOpen(false)} />}
           </div>
+          {extra}
           <MenuSignOut />
         </div>
       )}

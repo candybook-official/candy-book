@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { SignInCard } from '../SignInGate';
+import NameHint from '../NameHint';
 import { useCallback, useEffect, useState } from 'react';
 import { useApi, useMe, short } from '../client';
 import Img from '../Img';
@@ -51,13 +53,7 @@ export default function DaoMe() {
   if (!ready) return <Loader page />;
   if (!authenticated)
     return (
-      <div className="card center dao-gate">
-        <h1 className="page-title flush">My DAO</h1>
-        <p className="note">Sign in to see your voting power, your NFTs and your votes.</p>
-        <button type="button" className="btn primary" onClick={login}>
-          Sign in
-        </button>
-      </div>
+      <SignInCard title="Sign in to see your DAO" text="Your voting power, your NFTs and your votes." />
     );
   if (error) return <p className="error">{error}</p>;
   if (!me) return <Loader page label="Checking your NFTs" />;
@@ -98,8 +94,11 @@ export default function DaoMe() {
                 delegate(to.trim());
               }}
             >
-              <input className="input mono" placeholder="Wallet address" value={to} onChange={(e) => setTo(e.target.value)} />
-              <button type="submit" className="btn primary" disabled={busy || to.trim().length < 32}>
+              <span className="grow">
+                <input className="input mono" placeholder="Wallet address or .sol name" value={to} onChange={(e) => setTo(e.target.value)} />
+                <NameHint value={to} />
+              </span>
+              <button type="submit" className="btn primary" disabled={busy || to.trim().length < 5}>
                 Delegate
               </button>
             </form>

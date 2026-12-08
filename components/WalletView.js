@@ -1,6 +1,7 @@
 'use client';
 
 import { runtimeSymbol } from './runtime';
+import { SignInCard } from './SignInGate';
 import { useCallback, useEffect, useState } from 'react';
 import { usePrivy } from '@privy-io/react-auth';
 import { useExportWallet } from '@privy-io/react-auth/solana';
@@ -82,12 +83,7 @@ function Signed() {
   if (!me.ready) return <Loader page label="Loading your wallet" />;
   if (!me.authenticated) {
     return (
-      <div className="card center signin-card">
-        <p>Sign in with X, email or a Solana wallet to see your wallet.</p>
-        <button type="button" className="btn primary" onClick={me.login}>
-          Sign in
-        </button>
-      </div>
+      <SignInCard title="Sign in to see your wallet" text="Sign in with X, email or a Solana wallet to see your balances, buy $CANDYBOOK and send funds." />
     );
   }
   if (!address) {

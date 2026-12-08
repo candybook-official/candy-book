@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { SignInCard } from './SignInGate';
+import NameHint from './NameHint';
 import { TxSteps, refreshMe, sol, symbol, useApi, useMe, useTxFlow, useUpload, usd } from './client';
 import LinksEditor from './LinksEditor';
 import ShieldIcon from './ShieldIcon';
@@ -542,7 +544,7 @@ function DetailsForm({ collection, creatorWallet, onSaved, onCancel }) {
                         rows={5}
                         value={p.allowlist}
                         onChange={setPhase(i, 'allowlist')}
-                        placeholder={'One wallet per line\nAdd ,3 after a wallet to give it its own limit'}
+                        placeholder={'One wallet or .sol name per line\nAdd ,3 after it to give it its own limit'}
                         spellCheck={false}
                       />
                       <div className="row between">
@@ -588,7 +590,8 @@ function DetailsForm({ collection, creatorWallet, onSaved, onCancel }) {
             {f.payouts.map((p, i) => (
               <div key={i} className={`payout-row${i === 0 ? ' first' : ''}`}>
                 <Field label={i === 0 ? 'Wallet' : ''} error={err(`payouts.${i}.wallet`)}>
-                  <input className={`input mono${bad(`payouts.${i}.wallet`)}`} value={p.wallet} onChange={setPayout(i, 'wallet')} spellCheck={false} placeholder="Wallet address" />
+                  <input className={`input mono${bad(`payouts.${i}.wallet`)}`} value={p.wallet} onChange={setPayout(i, 'wallet')} spellCheck={false} placeholder="Wallet address or .sol name" />
+                  <NameHint value={p.wallet} />
                 </Field>
                 <Field label={i === 0 ? 'Share %' : ''} error={err(`payouts.${i}.pct`)}>
                   <input className={`input${bad(`payouts.${i}.pct`)}`} type="number" min="1" max="100" step="1" value={p.pct} onChange={setPayout(i, 'pct')} />
@@ -1074,12 +1077,7 @@ export default function CreateWizard() {
   if (!me.ready) return <Loader page />;
   if (!me.authenticated) {
     return (
-      <div className="card center signin-card">
-        <p className="note">Sign in to launch a collection.</p>
-        <button type="button" className="btn primary" onClick={me.login}>
-          Sign in
-        </button>
-      </div>
+      <SignInCard title="Sign in to launch a collection" text="Upload your art, set your price and go live on Solana." />
     );
   }
   if (!me.wallet) {

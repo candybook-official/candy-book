@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { SignInCard } from './SignInGate';
 import { Modal, short, solscanAccount, useApi, useConfirm, useMe, useUpload, usd } from './client';
 import Pager from './Pager';
 import Loader from './Loader';
@@ -1620,12 +1621,7 @@ export default function AdminPanel() {
   if (!me.ready) return <Loader page />;
   if (!me.authenticated) {
     return (
-      <div className="card center signin-card">
-        <p className="note">Sign in with an admin wallet.</p>
-        <button type="button" className="btn primary" onClick={me.login}>
-          Sign in
-        </button>
-      </div>
+      <SignInCard title="Sign in to Admin" text="Use an admin wallet." />
     );
   }
   if (!me.wallet) return <Loader page label="Checking your access" />;

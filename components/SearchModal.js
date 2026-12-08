@@ -80,7 +80,7 @@ export default function SearchModal() {
           </button>
         </div>
         {q.trim().length < 2 ? (
-          <p className="note small">Type at least 2 letters. Search a collection or a creator (@username), or paste a collection, NFT or wallet address to jump to it.</p>
+          <p className="note small">Type at least 2 letters. Search a collection or a creator (@username), or paste a collection, NFT or wallet address (or a .sol name) to jump to it.</p>
         ) : busy && !res ? (
           <Loader small label="Searching" />
         ) : empty ? (
@@ -126,14 +126,14 @@ export default function SearchModal() {
                     <span className="grow">
                       <strong>
                         {p.name || `@${p.handle}`}
-                        <VerifiedIcon size={14} title="Verified creator" />
+                        {p.handle && <VerifiedIcon size={14} title="Verified creator" />}
                       </strong>
                       <span className="note small block">
-                        @{p.handle}
+                        {p.handle ? `@${p.handle}` : `${p.wallet.slice(0, 4)}…${p.wallet.slice(-4)}`}
                         {p.followers != null ? ` · ${compact(p.followers)} followers` : ''}
                       </span>
                     </span>
-                    <span className="status-chip">Creator</span>
+                    <span className="status-chip">{p.handle ? 'Creator' : 'Profile'}</span>
                   </a>
                 </li>
               ))}

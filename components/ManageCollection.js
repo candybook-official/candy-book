@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { SignInCard } from './SignInGate';
 import { usePrivy } from '@privy-io/react-auth';
 import { Modal, TxSteps, sol, symbol, solscanAccount, solscanTx, useApi, useConfirm, useMe, useTxFlow, useUpload } from './client';
 import ImageCropper from './ImageCropper';
@@ -78,7 +79,7 @@ function Airdrop({ c, wallet, onDone }) {
         <p className="note">This collection was launched before airdrops existed.</p>
       ) : flow.stage === 'idle' ? (
         <>
-          <textarea className="input area mono" rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder={'One wallet per line\nAdd ,3 to send 3 to that wallet'} spellCheck={false} />
+          <textarea className="input area mono" rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder={'One wallet or .sol name per line\nAdd ,3 to send 3 to that wallet'} spellCheck={false} />
           <div className="row wrap gap-s">
             <label className="btn ghost small-btn">
               Upload CSV
@@ -518,12 +519,7 @@ export default function ManageCollection({ id }) {
   if (!me.ready) return <Loader page />;
   if (!me.authenticated) {
     return (
-      <div className="card center signin-card">
-        <p className="note">Sign in to manage your collection.</p>
-        <button type="button" className="btn primary" onClick={me.login}>
-          Sign in
-        </button>
-      </div>
+      <SignInCard title="Sign in to manage your collection" text="Use the account you launched it with." />
     );
   }
   if (error && !c) return <p className="error">{error}</p>;

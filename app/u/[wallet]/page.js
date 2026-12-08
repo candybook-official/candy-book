@@ -1,4 +1,7 @@
+import { redirect } from 'next/navigation';
 import { pageMeta } from '../../../lib/meta';
+import { isDomainName } from '../../../lib/collection-rules.mjs';
+import { resolveName } from '../../../lib/sns';
 import { publicProfile } from '../../../lib/profiles';
 import AppHeader from '../../../components/AppHeader';
 import SiteFooter from '../../../components/SiteFooter';
@@ -15,6 +18,12 @@ export async function generateMetadata({ params }) {
 
 export default async function ProfilePage({ params }) {
   const { wallet } = await params;
+  // candybook.fun/u/devswitch.sol opens the profile of the wallet the name points to.
+  const name = decodeURIComponent(wallet);
+  if (isDomainName(name)) {
+    const to = await resolveName(name).catch(() => null);
+    if (to) redirect(`/u/${to}`);
+  }
   return (
     <div className="app-page">
       <AppHeader />

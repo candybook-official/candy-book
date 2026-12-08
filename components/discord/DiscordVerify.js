@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { short, useApi, useMe } from '../client';
 import Loader from '../Loader';
+import { SignInCard } from '../SignInGate';
 
 // Opened from /verify (or the Verify button) in Discord: sign in with the wallet that holds the NFTs,
 // link it to the Discord account and get the server's holder roles.
@@ -64,6 +65,10 @@ export default function DiscordVerify({ token }) {
         <p className="note small">You can close this page and go back to Discord. Roles update on their own as your holdings change.</p>
       </div>
     );
+  }
+
+  if (!me.authenticated) {
+    return <SignInCard title={`Sign in to verify for ${info.guild}`} text="Sign in with the wallet that holds your NFTs. Nothing is charged and nothing leaves your wallet." />;
   }
 
   return (

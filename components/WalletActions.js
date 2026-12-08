@@ -1,5 +1,6 @@
 'use client';
 
+import NameHint from './NameHint';
 import { runtimeSymbol } from './runtime';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -249,7 +250,8 @@ function WithdrawDialog({ wallet, onClose }) {
         <div className="stack">
           <label className="field">
             <span className="label">Send {name} to</span>
-            <input className="input mono" placeholder="Solana wallet address" value={to} onChange={(e) => setTo(e.target.value.trim())} spellCheck={false} autoComplete="off" />
+            <input className="input mono" placeholder="Wallet address or .sol name" value={to} onChange={(e) => setTo(e.target.value.trim())} spellCheck={false} autoComplete="off" />
+            <NameHint value={to} />
           </label>
           <label className="field">
             <span className="label">Amount ({name})</span>

@@ -128,16 +128,16 @@ export default function HomeSections({ stats, daoHref }) {
             <h3>Fair, provable reveals</h3>
             <p className="note small">Hidden mints fix their order at launch with a published hash, so it can&apos;t be changed after the fact.</p>
           </div>
-          <a className="card home-feature" href={daoHref}>
+          <div className="card home-feature">
             <Icon d={I.vote} bg="#FFE27A" />
             <h3>A holder DAO</h3>
             <p className="note small">Holders propose and vote for free, and the treasury follows what they decide.</p>
-          </a>
-          <a className="card home-feature" href="/developers">
+          </div>
+          <div className="card home-feature">
             <Icon d={I.code} bg="#7FE3C4" />
             <h3>An open API</h3>
             <p className="note small">Marketplace data and trading for bots and apps, with a free plan to start.</p>
-          </a>
+          </div>
         </div>
       </section>
 

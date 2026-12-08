@@ -1,5 +1,6 @@
 'use client';
 
+import NameHint from '../NameHint';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -199,7 +200,8 @@ export default function DaoNew() {
             </label>
             <label className="field">
               <span className="label">Pay to wallet</span>
-              <input className="input mono" value={f.to} onChange={(e) => set('to', e.target.value)} placeholder="Solana address" />
+              <input className="input mono" value={f.to} onChange={(e) => set('to', e.target.value)} placeholder="Wallet address or .sol name" />
+              <NameHint value={f.to} />
             </label>
           </div>
         )}

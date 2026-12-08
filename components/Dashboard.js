@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { SignInCard } from './SignInGate';
 import { refreshMe, sol, solscanTx, useApi, useMe } from './client';
 import { CollectionCard } from './ExploreGrid';
 import Pager from './Pager';
@@ -116,10 +117,7 @@ export default function Dashboard() {
     return (
       <>
         {title}
-        <div className="card center signin-card">
-          <p className="note">Sign in to see your collections.</p>
-          <button type="button" className="btn primary" onClick={me.login}>Sign in</button>
-        </div>
+        <SignInCard title="Sign in to see your dashboard" text="Your collections, launches and listed projects, all in one place." />
       </>
     );
   }

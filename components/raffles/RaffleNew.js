@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { SignInCard } from '../SignInGate';
 import { TxSteps, symbol, usd, useApi, useMe, useTxFlow } from '../client';
 import Loader from '../Loader';
 import Img from '../Img';
@@ -85,16 +86,7 @@ export default function RaffleNew() {
   if (!me.ready) return <Loader page />;
   if (!me.authenticated) {
     return (
-      <div className="card center signin-card gate-card">
-        <span className="gate-icon" aria-hidden="true">
-          🎟️
-        </span>
-        <h2 className="section-title">Sign in to start a raffle</h2>
-        <p className="note">Put up an NFT, SOL or tokens, sell tickets and let a provably fair draw pick the winners.</p>
-        <button type="button" className="btn primary" onClick={me.login}>
-          Sign in
-        </button>
-      </div>
+      <SignInCard title="Sign in to start a raffle" text="Put up an NFT, SOL or tokens, sell tickets and let a provably fair draw pick the winners." />
     );
   }
 

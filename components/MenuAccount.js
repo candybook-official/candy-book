@@ -9,7 +9,8 @@ import VerifiedIcon from './VerifiedIcon';
 // Phone menu account pieces (phones can't hover, so name and sign-out are shown separately):
 // <MenuProfile/> at the top of the menu, <MenuSignOut/> at the bottom.
 
-export function MenuProfile() {
+/** `base` is the main site's address when the menu is shown on another host (the DAO). */
+export function MenuProfile({ base = '' }) {
   const { ready, authenticated, login } = usePrivy();
   const me = useMe();
   if (!process.env.NEXT_PUBLIC_PRIVY_APP_ID) return null;
@@ -35,7 +36,7 @@ export function MenuProfile() {
   const wallet = ready ? me.wallet : me.cached.wallet;
   const name = p ? p.name || `@${p.handle}` : short(wallet) || 'Your account';
   return (
-    <a className="menu-profile" href={wallet ? `/u/${wallet}` : '/wallet'}>
+    <a className="menu-profile" href={wallet ? `${base}/u/${wallet}` : `${base}/wallet`}>
       <span className="menu-avatar" aria-hidden="true">
         {p?.avatar ? <Img src={p.avatar} alt="" referrerPolicy="no-referrer" /> : <Mark width={40} />}
       </span>

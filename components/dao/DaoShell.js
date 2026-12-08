@@ -8,6 +8,7 @@ import SiteFooter from '../SiteFooter';
 import { siteUrl } from '../../lib/meta';
 import { DaoBase } from './DaoContext';
 import DaoNav from './DaoNav';
+import MobileMenu from '../MobileMenu';
 
 function onDaoHost(host) {
   if (host.startsWith('dao.')) return true;
@@ -45,8 +46,22 @@ export default async function DaoShell({ children }) {
           <a className="link-btn small desktop-only" href={`${main}/`}>
             ← candybook.fun
           </a>
-          <AuthButton />
+          <span className="desktop-only">
+            <AuthButton />
+          </span>
           <ThemeToggle floating />
+          <DaoBase base={base}>
+            <MobileMenu
+              nav={<DaoNav vertical />}
+              search={false}
+              base={main}
+              extra={
+                <a className="menu-home-link" href={`${main}/`}>
+                  ← Back to candybook.fun
+                </a>
+              }
+            />
+          </DaoBase>
         </div>
       </header>
       <main className="container dao-main">

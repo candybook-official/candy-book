@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useApi, useMe } from '../client';
 import Img from '../Img';
 import ClaimBox from './ClaimBox';
+import { SignInCard } from '../SignInGate';
 
 // Add an outside Solana collection to Candybook by its address. Anyone signed in can add one; its team can claim it.
 export default function AddProject() {
@@ -30,16 +31,7 @@ export default function AddProject() {
 
   if (!me.authenticated) {
     return (
-      <div className="card center signin-card gate-card">
-        <span className="gate-icon" aria-hidden="true">
-          🍬
-        </span>
-        <h2 className="section-title">Sign in to add a project</h2>
-        <p className="note">Bring any verified Solana NFT collection to Candybook: it gets a page, trading and holder tools.</p>
-        <button type="button" className="btn primary" onClick={me.login}>
-          Sign in
-        </button>
-      </div>
+      <SignInCard title="Sign in to add a project" text="Bring any verified Solana NFT collection to Candybook: it gets a page, trading and holder tools." />
     );
   }
 

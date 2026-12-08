@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { SignInCard } from '../SignInGate';
 import { Modal, TxSteps, symbol, useApi, useConfirm, useMe, useTxFlow } from '../client';
 import Loader from '../Loader';
 import Img from '../Img';
@@ -114,16 +115,7 @@ export default function DiscordSetup({ token }) {
   if (!me.ready) return <Loader page />;
   if (!me.authenticated) {
     return (
-      <div className="card center signin-card gate-card">
-        <span className="gate-icon" aria-hidden="true">
-          🍬
-        </span>
-        <h2 className="section-title">Sign in to set up holder roles</h2>
-        <p className="note">Your Candybook account manages this server&apos;s roles and any payments.</p>
-        <button type="button" className="btn primary" onClick={me.login}>
-          Sign in
-        </button>
-      </div>
+      <SignInCard title="Sign in to set up holder roles" text="Your Candybook account manages this server's roles and any payments." />
     );
   }
   if (error && !data) return <p className="error">{error}</p>;

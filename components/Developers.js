@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { SignInCard } from './SignInGate';
 import { Modal, TxSteps, symbol, useApi, useMe, useTxFlow } from './client';
 import Loader from './Loader';
 import { DOCS_HREF } from './NavLinks';
@@ -93,12 +94,7 @@ export default function Developers() {
   if (!me.ready) return <Loader page />;
   if (!me.authenticated) {
     return (
-      <div className="card center signin-card">
-        <p className="note">Sign in to get an API key. The free plan needs nothing else.</p>
-        <button type="button" className="btn primary" onClick={me.login}>
-          Sign in
-        </button>
-      </div>
+      <SignInCard title="Sign in to get an API key" text="The free plan needs nothing else: make a key and start building." />
     );
   }
   if (error && !data) return <p className="error">{error}</p>;

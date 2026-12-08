@@ -4815,23 +4815,31 @@ a.menu-profile:active {
   transform: rotate(-6deg);
   box-shadow: 0 3px 0 var(--outline);
 }
-.dao-topbar .dao-nav {
+.dao-topbar > .dao-nav {
   flex: 1;
   justify-content: center;
 }
+.menu-home-link {
+  display: block;
+  padding: 12px 4px 4px;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+}
 @media (max-width: 860px) {
-  .topbar.app.dao-topbar {
-    flex-wrap: wrap;
+  /* Same width as the main header on phones: the DAO tag sits on the candy logo. */
+  .dao-topbar .brand {
+    position: relative;
   }
-  .topbar.app.dao-topbar > .dao-nav {
-    display: flex;
-  }
-  .dao-topbar .dao-nav {
-    order: 3;
-    flex-basis: 100%;
-    justify-content: flex-start;
-    overflow-x: auto;
-    gap: 18px;
+  .dao-topbar .dao-badge {
+    position: absolute;
+    left: 22px;
+    bottom: -9px;
+    font-size: 11px;
+    padding: 0 6px;
+    border-width: 2px;
+    border-radius: 8px;
+    box-shadow: 0 2px 0 var(--outline);
   }
 }
 .dao-main {
@@ -6507,7 +6515,7 @@ a.home-feature:hover {
 
 /* ── Raffles ── */
 .raffle-head {
-  align-items: flex-end;
+  align-items: center;
   margin-bottom: 20px;
 }
 
@@ -6923,4 +6931,13 @@ a.home-feature:hover {
 .claim-list li.me {
   color: var(--accent);
   font-weight: 700;
+}
+
+.name-hint {
+  display: block;
+  margin-top: 4px;
+}
+
+.name-hint.ok {
+  color: var(--accent);
 }

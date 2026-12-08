@@ -12,12 +12,12 @@ const LINKS = [
 ];
 
 /** The DAO menu; the current page is highlighted. */
-export default function DaoNav() {
+export default function DaoNav({ vertical = false }) {
   const href = useDaoHref();
   const raw = usePathname() || '/';
   const path = raw.replace(/^\/dao(?=\/|$)/, '') || '/';
   return (
-    <nav className="nav dao-nav" aria-label="DAO">
+    <nav className={vertical ? 'nav vertical dao-nav' : 'nav dao-nav'} aria-label="DAO">
       {LINKS.map((l) => {
         const on = l.match(path);
         return (

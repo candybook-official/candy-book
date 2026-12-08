@@ -1,6 +1,7 @@
 import { route } from '../../../lib/api';
 import { query } from '../../../lib/db';
-import { isAddress } from '../../../lib/collection-rules.mjs';
+import { isAddress, isDomainName } from '../../../lib/collection-rules.mjs';
+import { resolveName } from '../../../lib/sns';
 import { solscanAccountUrl } from '../../../lib/links.mjs';
 import { searchProfiles, verifiedByWallet } from '../../../lib/profiles';
 
@@ -26,6 +27,18 @@ export const GET = route(
   async ({ request }) => {
     const q = String(new URL(request.url).searchParams.get('q') ?? '').trim().slice(0, 64);
     if (q.length < 2) return { collections: [], profiles: [], address: null };
+
+    // A Solana name (devswitch.sol): the profile of the wallet it points to.
+    if (isDomainName(q)) {
+      const wallet = await resolveName(q).catch(() => null);
+      if (!wallet) return { collections: [], profiles: [], address: null, nameMissing: true };
+      const v = (await verifiedByWallet([wallet])).get(wallet);
+      return {
+        collections: [],
+        profiles: [{ wallet, handle: v?.handle ?? null, name: v?.name || q.toLowerCase(), avatar: v?.avatar ?? null }],
+        address: { label: `${q.toLowerCase()} on Solscan`, href: solscanAccountUrl(wallet), value: wallet },
+      };
+    }
 
     if (isAddress(q)) {
       const cols = 'slug, name, image_url, minted, supply, status, verified';
