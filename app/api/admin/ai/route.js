@@ -6,9 +6,19 @@ import { setAllEnabled, setModelEnabled, setModelSort, startSync } from '../../.
 
 export const dynamic = 'force-dynamic';
 
-const filters = (sp) => ({ q: (sp.get('q') || '').slice(0, 80), category: (sp.get('category') || '').slice(0, 40), state: sp.get('state') || '' });
+const filters = (sp) => ({
+  q: (sp.get('q') || '').slice(0, 80),
+  category: (sp.get('category') || '').slice(0, 40),
+  state: sp.get('state') || '',
+  unit: (sp.get('unit') || '').slice(0, 40),
+  feature: sp.get('feature') || '',
+  sort: sp.get('sort') || '',
+});
 
-/** GET ?q=&category=&state=on|off|unpriced: models, settings, totals, the AI vault. */
+/**
+ * GET ?q=&category=&state=on|off|priced|priced-off|unpriced&unit=&feature=images|text|transparent|styles
+ *     &sort=on|name|cheap|dear|unit|type|maker: models, settings, totals, the AI vault.
+ */
 export const GET = route(
   async ({ request, user }) => {
     requireAdmin(user);
@@ -21,7 +31,7 @@ export const GET = route(
  * Body: { action, ... }
  *   sync                          start pulling models and prices from the provider (runs in the background)
  *   toggle { id, enabled }        one model on / off
- *   all { enabled, category? }    every priceable model on, or everything off
+ *   all { enabled }               every model the current filters show: on (only priced ones) or off
  *   sort { id, sort }             higher shows first
  *   settings { multiplier?, minTopupUsd?, cutoutModel?, trainerModel? }
  */
@@ -39,9 +49,10 @@ export const POST = route(
       if (!r.ok) throw new AiError(r.reason);
       await audit(user, b.enabled ? 'ai.model.on' : 'ai.model.off', String(b.id ?? ''));
     } else if (b.action === 'all') {
-      const r = await setAllEnabled(Boolean(b.enabled), String(b.category ?? ''));
+      const f = filters(sp);
+      const r = await setAllEnabled(Boolean(b.enabled), f);
       note = `${r.changed} models ${b.enabled ? 'switched on' : 'switched off'}`;
-      await audit(user, b.enabled ? 'ai.model.all-on' : 'ai.model.all-off', String(b.category ?? ''));
+      await audit(user, b.enabled ? 'ai.model.all-on' : 'ai.model.all-off', null, f);
     } else if (b.action === 'sort') {
       await setModelSort(String(b.id ?? ''), b.sort);
     } else if (b.action === 'settings') {

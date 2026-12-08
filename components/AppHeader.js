@@ -7,6 +7,7 @@ import MobileMenu from './MobileMenu';
 import SearchButton from './SearchButton';
 import CandySky from './CandySky';
 import SearchModal from './SearchModal';
+import WalletBalance from './WalletBalance';
 
 export default function AppHeader() {
   return (
@@ -26,7 +27,13 @@ export default function AppHeader() {
             <SearchButton />
           </span>
           <span className="desktop-only">
+            <WalletBalance />
+          </span>
+          <span className="desktop-only">
             <AuthButton />
+          </span>
+          <span className="phone-only">
+            <WalletBalance mobile />
           </span>
           <ThemeToggle floating />
           <MobileMenu />

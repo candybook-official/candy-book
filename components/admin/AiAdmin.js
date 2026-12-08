@@ -16,7 +16,8 @@ export default function AiAdmin() {
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
-  const [filters, setFilters] = useState({ q: '', category: '', state: '' });
+  const [filters, setFilters] = useState({ q: '', category: '', state: 'priced', unit: '', feature: '', sort: 'cheap' });
+  const setF = (k) => (e) => setFilters((f) => ({ ...f, [k]: e.target.value }));
   const [form, setForm] = useState(null);
   const [confirm, confirmUi] = useConfirm();
 
@@ -140,22 +141,6 @@ export default function AiAdmin() {
             <button type="button" className="btn ghost small" disabled={busy || syncing} onClick={() => send({ action: 'sync' })}>
               {syncing ? 'Syncing…' : 'Sync models and prices'}
             </button>
-            <button
-              type="button"
-              className="btn ghost small"
-              disabled={busy}
-              onClick={async () => (await confirm({ title: 'Switch on every model?', text: `Every model we can price${filters.category ? ` in ${filters.category}` : ''} will be offered to users.`, ok: 'Switch on' })) && send({ action: 'all', enabled: true, category: filters.category })}
-            >
-              All on
-            </button>
-            <button
-              type="button"
-              className="btn ghost small"
-              disabled={busy}
-              onClick={async () => (await confirm({ title: 'Switch off every model?', text: 'Users can’t generate until you switch some on again.', ok: 'Switch off', danger: true })) && send({ action: 'all', enabled: false, category: filters.category })}
-            >
-              All off
-            </button>
           </span>
         </div>
         <p className="note small">
@@ -176,20 +161,84 @@ export default function AiAdmin() {
         )}
         {msg && <p className="note">{msg}</p>}
         {error && <p className="error">{error}</p>}
-        <div className="row wrap gap-s">
-          <input className="input grow" placeholder="Search" value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} aria-label="Search models" />
-          <select className="input" value={filters.category} onChange={(e) => setFilters({ ...filters, category: e.target.value })} aria-label="Category">
-            <option value="">All types</option>
-            <option value="text-to-image">Text to image</option>
-            <option value="image-to-image">Image to image</option>
-            <option value="training">Style trainers</option>
-          </select>
-          <select className="input" value={filters.state} onChange={(e) => setFilters({ ...filters, state: e.target.value })} aria-label="State">
-            <option value="">Any</option>
-            <option value="on">On</option>
-            <option value="off">Off</option>
-            <option value="unpriced">Can&apos;t be priced</option>
-          </select>
+        <div className="ai-filters">
+          <input className="input" placeholder="Search name, id or description" value={filters.q} onChange={setF('q')} aria-label="Search models" />
+          <label className="field">
+            <span className="label">Show</span>
+            <select className="input" value={filters.state} onChange={setF('state')}>
+              <option value="">Every model</option>
+              <option value="priced">Can be priced</option>
+              <option value="priced-off">Can be priced, off</option>
+              <option value="on">On</option>
+              <option value="off">Off</option>
+              <option value="unpriced">Can&apos;t be priced</option>
+            </select>
+          </label>
+          <label className="field">
+            <span className="label">Type</span>
+            <select className="input" value={filters.category} onChange={setF('category')}>
+              <option value="">All types</option>
+              <option value="text-to-image">Text to image</option>
+              <option value="image-to-image">Image to image</option>
+              <option value="training">Style trainers</option>
+            </select>
+          </label>
+          <label className="field">
+            <span className="label">Billed per</span>
+            <select className="input" value={filters.unit} onChange={setF('unit')}>
+              <option value="">Any unit</option>
+              {(data.units ?? []).map((u) => (
+                <option key={u.unit} value={u.unit}>
+                  {u.unit} ({u.priced}/{u.count})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span className="label">Can</span>
+            <select className="input" value={filters.feature} onChange={setF('feature')}>
+              <option value="">Anything</option>
+              <option value="text">Make from a prompt only</option>
+              <option value="images">Take images (edit, remix)</option>
+              <option value="transparent">Make transparent images</option>
+              <option value="styles">Use creator styles</option>
+            </select>
+          </label>
+          <label className="field">
+            <span className="label">Sort by</span>
+            <select className="input" value={filters.sort} onChange={setF('sort')}>
+              <option value="cheap">Cheapest first</option>
+              <option value="dear">Most expensive first</option>
+              <option value="unit">Unit, then price</option>
+              <option value="name">Name A–Z</option>
+              <option value="maker">Maker</option>
+              <option value="type">Type</option>
+              <option value="on">On first</option>
+            </select>
+          </label>
+        </div>
+        <div className="row between wrap gap-s">
+          <p className="note small">
+            Showing {data.shown?.total ?? data.models.length} · {data.shown?.on ?? 0} on · {data.shown?.priced ?? 0} can be priced
+          </p>
+          <span className="row wrap gap-s">
+            <button
+              type="button"
+              className="btn primary small"
+              disabled={busy || !data.shown?.priced}
+              onClick={async () => (await confirm({ title: `Switch on ${data.shown.priced} models?`, text: 'Every model in this list that can be priced will be offered to users.', ok: 'Switch on' })) && send({ action: 'all', enabled: true })}
+            >
+              Switch on all shown
+            </button>
+            <button
+              type="button"
+              className="btn ghost small"
+              disabled={busy || !data.shown?.on}
+              onClick={async () => (await confirm({ title: `Switch off ${data.shown.on} models?`, text: 'Users can’t use the models in this list until you switch them on again.', ok: 'Switch off', danger: true })) && send({ action: 'all', enabled: false })}
+            >
+              Switch off all shown
+            </button>
+          </span>
         </div>
         <div className="market-table card">
           {data.models.map((m) => (
