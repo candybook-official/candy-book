@@ -8,6 +8,7 @@ import { curvePriceCents } from '../lib/curve.mjs';
 import { MAX_PAYOUTS, MAX_PHASES, MAX_REFERRAL_PCT, validateCollection } from '../lib/collection-rules.mjs';
 import Loader from './Loader';
 import Img from './Img';
+import LaunchScene from './LaunchScene';
 import CancelCollection from './CancelCollection';
 
 // Create a collection: details -> zip upload -> review + pay -> deploy progress -> live.
@@ -724,6 +725,7 @@ hidden.png       optional: placeholder art for a hidden mint`}</pre>
         <p className="note small">Each metadata file needs a &quot;name&quot; (up to 32 characters) and can have &quot;description&quot; and &quot;attributes&quot;. Numbering starts at 0 with no gaps.</p>
         {progress != null ? (
           <div className="stack tight">
+            <LaunchScene stage="upload" />
             <div className="bar">
               <span style={{ width: `${Math.round(progress * 100)}%` }} />
             </div>
@@ -731,6 +733,7 @@ hidden.png       optional: placeholder art for a hidden mint`}</pre>
           </div>
         ) : checking ? (
           <div className="stack tight">
+            <LaunchScene stage="check" />
             <div className="bar busy">
               <span />
             </div>
@@ -985,9 +988,7 @@ function ProgressStep({ collection, onChanged }) {
       <div className="card stack center-text">
         {live ? (
           <>
-            <p className="done-mark" aria-hidden="true">
-              ✓
-            </p>
+            <LaunchScene stage="live" />
             <p className="done-text">{collection.name} is live!</p>
             <div className="row center-row">
               <a className="btn primary" href={`/c/${collection.slug}`}>
@@ -1000,6 +1001,7 @@ function ProgressStep({ collection, onChanged }) {
           </>
         ) : (
           <>
+            <LaunchScene stage={collection.status === 'DEPLOYING' ? 'deploy' : 'upload'} pct={pct} />
             <h2 className="section-title">{labels[collection.status] ?? 'Working…'}</h2>
             <div className="bar wide">
               <span style={{ width: `${collection.status === 'PAID' ? 2 : pct}%` }} />

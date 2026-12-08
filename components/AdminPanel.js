@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Modal, short, solscanAccount, useApi, useMe, useUpload, usd } from './client';
+import { Modal, short, solscanAccount, useApi, useConfirm, useMe, useUpload, usd } from './client';
 import Pager from './Pager';
 import Loader from './Loader';
 import Img from './Img';
@@ -683,6 +683,7 @@ function FeaturedAdmin() {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(null); // { field, pct } while an image uploads
+  const [confirm, confirmUi] = useConfirm();
 
   const load = useCallback(
     () =>
@@ -745,6 +746,7 @@ function FeaturedAdmin() {
 
   return (
     <div className="stack">
+      {confirmUi}
       <div className="card stack">
         <div className="row between wrap gap-s">
           <div>
@@ -890,7 +892,10 @@ function FeaturedAdmin() {
                     type="button"
                     className="link-btn small danger-link"
                     disabled={busy}
-                    onClick={() => window.confirm(`Delete the “${b.title}” banner?`) && send({ action: 'delete', id: b.id }, 'Deleted.')}
+                    onClick={async () => {
+                      const ok = await confirm({ title: 'Delete this banner?', text: `“${b.title}” will be removed from the home page. This can't be undone.`, ok: 'Delete', danger: true });
+                      if (ok) send({ action: 'delete', id: b.id }, 'Deleted.');
+                    }}
                   >
                     Delete
                   </button>

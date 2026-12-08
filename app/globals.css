@@ -6323,3 +6323,184 @@ a.home-feature:hover {
     padding: 0 10px;
   }
 }
+
+/* ───────────── Launch animations (components/LaunchScene.js) ───────────── */
+
+.launch-scene {
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+}
+.ls-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.ls-svg text {
+  font-family: Fredoka, system-ui, sans-serif;
+}
+.ls-bob {
+  animation: ls-bob 2.4s ease-in-out infinite;
+}
+@keyframes ls-bob {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+.ls-fly {
+  opacity: 0;
+  animation: ls-fly 2.3s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+@keyframes ls-fly {
+  0% {
+    transform: translate(95px, 125px) scale(0.4) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  35% {
+    transform: translate(150px, 48px) scale(0.85) rotate(120deg);
+  }
+  65% {
+    transform: translate(232px, 26px) scale(0.75) rotate(240deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(298px, 62px) scale(0.3) rotate(360deg);
+    opacity: 0;
+  }
+}
+.ls-twinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ls-twinkle 1.6s ease-in-out infinite;
+}
+.ls-twinkle.d2 {
+  animation-delay: 0.5s;
+}
+.ls-twinkle.d3 {
+  animation-delay: 1s;
+}
+@keyframes ls-twinkle {
+  50% {
+    transform: scale(1.8);
+    opacity: 0.4;
+  }
+}
+.ls-hop {
+  animation: ls-hop 1.2s ease-in-out infinite;
+}
+@keyframes ls-hop {
+  50% {
+    transform: translateY(-12px);
+  }
+}
+.ls-sweep {
+  animation: ls-sweep 2.6s ease-in-out infinite alternate;
+}
+@keyframes ls-sweep {
+  from {
+    transform: translateX(60px) rotate(-8deg);
+  }
+  to {
+    transform: translateX(340px) rotate(8deg);
+  }
+}
+.ls-drop {
+  opacity: 0;
+  animation: ls-drop 1.8s ease-in infinite;
+}
+/* candies drop from the top edge into the machine's cap (drawn over them) */
+@keyframes ls-drop {
+  0% {
+    transform: translateY(-8px);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  80% {
+    transform: translateY(22px);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(30px);
+    opacity: 0;
+  }
+}
+.ls-deploy .ls-svg {
+  overflow: hidden;
+}
+.ls-ball {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ls-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+@keyframes ls-pop {
+  from {
+    transform: scale(0);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+.ls-live {
+  position: relative;
+  height: 180px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ls-tick {
+  width: 110px;
+  height: 110px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-family: Fredoka, system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 64px;
+  color: #3A2140;
+  background: #7FE3C4;
+  border: 5px solid var(--outline);
+  box-shadow: 0 6px 0 var(--outline);
+  animation: ls-pop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.ls-confetti {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 6px;
+  margin: -3px 0 0 -7px;
+  border-radius: 4px;
+  background: var(--c);
+  border: 2px solid var(--outline);
+  transform: rotate(var(--a)) translateY(0);
+  animation: ls-burst 1.6s cubic-bezier(0.2, 0.8, 0.3, 1) infinite;
+}
+@keyframes ls-burst {
+  0% {
+    transform: rotate(var(--a)) translateY(-20px) scale(0.4);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(var(--a)) translateY(-95px) rotate(180deg) scale(1);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .launch-scene * {
+    animation: none !important;
+  }
+  .ls-fly,
+  .ls-drop {
+    opacity: 0;
+  }
+}
