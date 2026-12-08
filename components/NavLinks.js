@@ -13,6 +13,7 @@ const DASHBOARD = { href: '/dashboard', label: 'Dashboard', match: (p) => p.star
 const LINKS = [
   { href: '/', label: 'Explore', match: (p) => p === '/' || p.startsWith('/collections') || p.startsWith('/c/') || p.startsWith('/nft/') },
   { href: '/market', label: 'Marketplace', match: (p) => p.startsWith('/market') },
+  { href: '/raffles', label: 'Raffles', match: (p) => p.startsWith('/raffles') },
   { href: '/create', label: 'Create', match: (p) => p.startsWith('/create') },
   DASHBOARD,
   { href: DOCS_HREF, label: 'Docs', match: (p) => p.startsWith('/docs'), external: true },

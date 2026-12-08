@@ -1051,6 +1051,15 @@ function ExternalCollection({ c, version, onTraded }) {
               </a>
             )}
             <span className="pill-s">{STANDARD_LABEL[c.standard] ?? 'NFT'}</span>
+            {c.claimed ? (
+              <span className="pill-s" title="The team behind this collection proved they own it">
+                Claimed by its team
+              </span>
+            ) : (
+              <a className="pill-s" href={`/projects/claim/${c.slug}`}>
+                Your project? Claim it
+              </a>
+            )}
           </div>
         </div>
       </div>

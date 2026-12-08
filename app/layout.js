@@ -5,6 +5,11 @@ import { publicRuntime } from '../lib/config';
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
 
+// Umami Cloud analytics (privacy-friendly, no cookies): on when the website ID is set in .env.local.
+const umamiId = process.env.UMAMI_WEBSITE_ID || process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID || '';
+const umamiSrc = process.env.UMAMI_SCRIPT_URL || 'https://cloud.umami.is/script.js';
+const umamiDomains = process.env.UMAMI_DOMAINS || '';
+
 // Every page is rendered per request, so settings changed from /admin (token address, ticker, links)
 // show up after a restart without a rebuild.
 export const dynamic = 'force-dynamic';
@@ -37,6 +42,7 @@ export default function RootLayout({ children }) {
           rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600&display=swap"
         />
+        {umamiId && <script defer src={umamiSrc} data-website-id={umamiId} {...(umamiDomains ? { 'data-domains': umamiDomains } : {})} />}
       </head>
       <body>
         <Providers>{children}</Providers>

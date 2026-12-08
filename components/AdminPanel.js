@@ -6,6 +6,8 @@ import Pager from './Pager';
 import Loader from './Loader';
 import Img from './Img';
 import VerifiedIcon from './VerifiedIcon';
+import RafflesAdmin from './admin/RafflesAdmin';
+import DiscordAdmin from './admin/DiscordAdmin';
 
 // Admin panel: overview + server wallets, site mode (coming soon / live), environment (token address,
 // links, graduation monitor and an .env checklist), collections (feature / verify / suspend), featured banners on the
@@ -18,6 +20,8 @@ const TABS = [
   ['env', 'Environment'],
   ['collections', 'Collections'],
   ['featured', 'Featured'],
+  ['raffles', 'Raffles'],
+  ['discord', 'Discord bot'],
   ['launches', 'Launches'],
   ['logs', 'Logs'],
   ['api', 'API'],
@@ -1640,6 +1644,8 @@ export default function AdminPanel() {
       {tab === 'env' && <Environment />}
       {tab === 'collections' && <Collections />}
       {tab === 'featured' && <FeaturedAdmin />}
+      {tab === 'raffles' && <RafflesAdmin />}
+      {tab === 'discord' && <DiscordAdmin />}
       {tab === 'launches' && <Launches />}
       {tab === 'logs' && <Logs />}
       {tab === 'api' && <ApiAdmin />}

@@ -95,7 +95,7 @@ export default function Dashboard() {
       .catch((e) => setError(e.message));
   }, [api, page, limit]);
   // Keep the menus in step (Dashboard link): refresh the saved account once if it disagrees with this list.
-  const hasAny = Boolean(list && (list.setup.length || list.total));
+  const hasAny = Boolean(list && (list.setup.length || list.total || list.projects?.length));
   const synced = useRef(false);
   useEffect(() => {
     if (list && !synced.current && hasAny !== me.isCreator) {
@@ -133,8 +133,9 @@ export default function Dashboard() {
   if (!list) return <Loader page label="Loading your collections" />;
 
   const { setup, launched } = list;
-  // The Dashboard is for creators: without a collection (started or launched) there's nothing here yet.
-  if (!setup.length && !list.total) return <CreatorsOnly />;
+  const projects = list.projects ?? [];
+  // The Dashboard is for creators: without a collection (started, launched or a claimed project) there's nothing here yet.
+  if (!setup.length && !list.total && !projects.length) return <CreatorsOnly />;
   return (
     <div className="stack">
       {title}
@@ -166,6 +167,28 @@ export default function Dashboard() {
         </>
       ) : (
         <p className="note">No launched collections yet.</p>
+      )}
+      {projects.length > 0 && (
+        <>
+          <h2 className="section-title">Your listed projects ({projects.length})</h2>
+          <p className="note small">Collections launched elsewhere that you claimed. Edit their Candybook page here.</p>
+          <div className="col-cards">
+            {projects.map((c) => (
+              <div key={c.id} className="stack tight">
+                <a className="col-card" href={`/c/${c.slug}`}>
+                  <div className="col-card-img">{c.image ? <Img src={c.image} alt="" loading="lazy" /> : <span aria-hidden="true">🍬</span>}</div>
+                  <div className="col-card-body">
+                    <strong className="col-card-name">{c.name}</strong>
+                    <p className="note small">Listed project</p>
+                  </div>
+                </a>
+                <a className="btn ghost small-btn" href={`/dashboard/${c.id}`}>
+                  Edit page
+                </a>
+              </div>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );

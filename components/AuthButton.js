@@ -17,7 +17,7 @@ function PrivyAuthButton() {
   if (!ready) return me.cached ? <AccountButton p={me.cached.profile} label={labelOf(me.cached.profile, me.cached.wallet)} /> : <button className="btn ghost" disabled>…</button>;
   if (!authenticated) {
     return (
-      <button type="button" className="btn primary" onClick={login}>
+      <button type="button" className="btn primary" onClick={login} data-umami-event="sign-in-click">
         Sign in
       </button>
     );

@@ -26,6 +26,15 @@ const bytesToB64 = (bytes) => {
 
 export class WalletCancelled extends Error {}
 
+/** Umami custom event (no-op when analytics is off or blocked). */
+export function track(name, data) {
+  try {
+    if (typeof window !== 'undefined' && window.umami?.track) window.umami.track(name, data);
+  } catch {
+    // analytics never breaks the page
+  }
+}
+
 /*
  * The account the browser wallet (Phantom etc.) is on right now, kept by <WalletGuard>. Sent with every
  * API call so the server can refuse changes when it differs from the signed-in wallet (someone switched
@@ -350,6 +359,7 @@ export function useTxFlow(walletAddress, { prepareUrl, prepareBody, submitUrl })
       const buy = await api('/api/wallet/prepare', { method: 'POST', body: { action: 'buy', cents: topUp.cents } });
       const signed = await sign(buy.transaction);
       await api('/api/wallet/submit', { method: 'POST', body: { id: buy.id, signed } });
+      track('top-up', { cents: topUp.cents });
       setTopUp(null);
       setStage('idle');
       setBusy(false);
@@ -368,6 +378,7 @@ export function useTxFlow(walletAddress, { prepareUrl, prepareBody, submitUrl })
       const r = await api(submitUrl, { method: 'POST', body: { id: prepared.id, signed } });
       setResult(r);
       setStage('done');
+      track('transaction', { flow: submitUrl.replace(/^\/api\//, ''), action: lastBody.current?.action ?? null });
     } catch (e) {
       fail(e);
       setPrepared(null);

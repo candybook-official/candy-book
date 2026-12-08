@@ -1,11 +1,11 @@
 import ComingSoon from '../../components/ComingSoon';
 import AppHeader from '../../components/AppHeader';
 import SiteFooter from '../../components/SiteFooter';
-import ExploreGrid from '../../components/ExploreGrid';
+import CollectionsTabs from '../../components/projects/CollectionsTabs';
 import { pageMeta } from '../../lib/meta';
 import { tokenCa } from '../../lib/config';
 
-// Every collection launched on Candybook, 20 a page.
+// Every collection launched on Candybook, 20 a page, and listed projects (outside collections).
 export const dynamic = 'force-dynamic';
 
 export const metadata = pageMeta({
@@ -21,7 +21,7 @@ export default function CollectionsPage() {
       <AppHeader />
       <main className="container">
         <h1 className="page-title">Collections</h1>
-        <ExploreGrid perPage={20} />
+        <CollectionsTabs />
       </main>
       <SiteFooter />
     </div>

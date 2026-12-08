@@ -13,4 +13,10 @@ export async function register() {
   // DAO: posts new and closed votes to the DAO Discord webhook (when one is set in /admin > DAO).
   const { ensureDaoWorker } = await import('./lib/dao');
   ensureDaoWorker();
+  // Raffles: draws at the end, settles transactions that never came back.
+  const { ensureRaffleWorker } = await import('./lib/raffles');
+  ensureRaffleWorker();
+  // Discord holder roles: re-checks linked wallets and updates roles.
+  const { ensureDiscordWorker } = await import('./lib/discord');
+  ensureDiscordWorker();
 }

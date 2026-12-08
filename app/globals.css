@@ -6504,3 +6504,423 @@ a.home-feature:hover {
     opacity: 0;
   }
 }
+
+/* ── Raffles ── */
+.raffle-head {
+  align-items: flex-end;
+  margin-bottom: 20px;
+}
+
+.raffle-head .note {
+  margin: 6px 0 0;
+}
+
+.raffle-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 999px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+}
+
+.raffle-tab {
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  padding: 8px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.raffle-tab.on {
+  background: var(--accent);
+  color: #fff;
+}
+
+.raffle-card .col-card-img {
+  position: relative;
+  background: linear-gradient(140deg, #FFD3E6, #D9C8FF 55%, #BDF2E1);
+  color: #3A2140;
+}
+
+.raffle-kind,
+.raffle-gate {
+  position: absolute;
+  top: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 2px solid #3A2140;
+  color: #3A2140;
+}
+
+.raffle-kind {
+  left: 10px;
+  background: #FFE27A;
+}
+
+.raffle-kind.sol {
+  background: #BDF2E1;
+}
+
+.raffle-kind.token {
+  background: #D9C8FF;
+}
+
+.raffle-gate {
+  right: 10px;
+  background: #FFD3E6;
+}
+
+.raffle-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.raffle-prize {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.raffle-meta {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.raffle-meta strong {
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.raffle-meta.big strong {
+  font-family: Fredoka, system-ui, sans-serif;
+  font-size: 20px;
+}
+
+.raffle-form {
+  gap: 24px;
+}
+
+.raffle-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.raffle-picker {
+  max-height: 420px;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.thumb.pick {
+  border: 3px solid transparent;
+  border-radius: 18px;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+.thumb.pick.on {
+  border-color: var(--accent);
+}
+
+.raffle-hero {
+  padding: 0;
+  overflow: hidden;
+}
+
+.raffle-hero-img {
+  height: clamp(320px, 46vw, 640px);
+  color: #3A2140;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 120px;
+  background: linear-gradient(140deg, #FFD3E6, #D9C8FF 55%, #BDF2E1);
+}
+
+.raffle-hero-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: var(--bg);
+}
+
+.raffle-side {
+  position: sticky;
+  top: 90px;
+}
+
+.raffle-name {
+  font-size: clamp(26px, 2.4vw, 36px);
+  word-break: break-word;
+}
+
+.raffle-prize-big {
+  margin: 0;
+  font-family: Fredoka, system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 20px;
+  color: var(--accent);
+}
+
+.raffle-mine {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--bg);
+  font-weight: 600;
+}
+
+.raffle-qty {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.raffle-qty .input {
+  width: 80px;
+  text-align: center;
+  flex: 1;
+}
+
+.raffle-qty .btn {
+  min-width: 44px;
+}
+
+.raffle-entrants {
+  display: flex;
+  flex-direction: column;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.raffle-entrant,
+.raffle-winner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 4px;
+  border-top: 1.5px dashed var(--border);
+  font-size: 14px;
+}
+
+.raffle-entrant:first-child {
+  border-top: 0;
+}
+
+.raffle-entrant.me,
+.raffle-winner.me {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.raffle-winner .grow {
+  flex: 1;
+  text-align: right;
+}
+
+.raffle-place {
+  font-family: Fredoka, system-ui, sans-serif;
+  font-weight: 700;
+}
+
+.raffle-won {
+  padding: 14px;
+  border-radius: 18px;
+  border: 3px solid var(--accent);
+  background: var(--bg);
+}
+
+.kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kv-list > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mono.break,
+.break {
+  word-break: break-all;
+  font-size: 13px;
+}
+
+.danger-text {
+  color: #D8345F;
+}
+
+.raffle-side-img {
+  display: none;
+}
+
+.back-link {
+  display: inline-block;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 900px) {
+  .raffle-grid-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .raffle-grid-main > aside {
+    order: -1;
+    position: static;
+  }
+
+  .raffle-hero {
+    display: none;
+  }
+
+  .raffle-side-img {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 1;
+    border-radius: 20px;
+    overflow: hidden;
+    font-size: 96px;
+    color: #3A2140;
+    background: linear-gradient(140deg, #FFD3E6, #D9C8FF 55%, #BDF2E1);
+  }
+
+  .raffle-side-img img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+@media (max-width: 640px) {
+  .raffle-head .btn {
+    width: 100%;
+  }
+
+  .raffle-tabs {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .raffle-tab {
+    flex: 1;
+    padding: 8px 10px;
+  }
+
+  .raffle-meta.big strong {
+    font-size: 17px;
+  }
+}
+
+/* ── Discord bot ── */
+.discord-steps {
+  margin: 0;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.discord-steps li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.discord-prices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.discord-price {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border-radius: 18px;
+  border: 3px solid var(--border);
+  background: var(--bg);
+}
+
+.discord-price strong {
+  font-family: Fredoka, system-ui, sans-serif;
+  font-size: 22px;
+}
+
+.discord-guild {
+  align-items: center;
+}
+
+.discord-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  flex: none;
+  object-fit: cover;
+}
+
+.discord-icon.blank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #5865F2;
+  color: #fff;
+  font-weight: 700;
+  font-size: 24px;
+}
+
+.discord-guild .note {
+  margin: 2px 0 0;
+}
+
+.discord-add {
+  padding-top: 14px;
+  border-top: 1.5px dashed var(--border);
+}
+
+.discord-rule-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.discord-rule-list li span {
+  margin-left: 6px;
+}
+
+/* ── Listed projects ── */
+.claim-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.claim-list li.me {
+  color: var(--accent);
+  font-weight: 700;
+}

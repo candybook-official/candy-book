@@ -528,6 +528,45 @@ export default function ManageCollection({ id }) {
   }
   if (error && !c) return <p className="error">{error}</p>;
   if (!c) return <Loader page label="Loading your collection" />;
+  // A listed (outside) project its team claimed: page details, images, the verified badge and a holder snapshot.
+  if (c.status === 'EXTERNAL') {
+    return (
+      <div className="stack">
+        {editing && <EditImages c={c} onChanged={setC} onClose={() => setEditing(false)} />}
+        <div className="card row between wrap gap-s">
+          <span className="row">
+            {c.image && <Img className="mini" src={c.image} alt="" />}
+            <span>
+              <strong className="col-card-name">
+                {c.name}
+                {c.verified && <VerifiedIcon size={16} />}
+              </strong>
+              <span className="note small block">Listed project · claimed by you</span>
+            </span>
+          </span>
+          <span className="row">
+            <button type="button" className="btn ghost small-btn" onClick={() => setEditing(true)}>
+              Edit images
+            </button>
+            <a className="btn ghost small-btn" href={`/c/${c.slug}`}>
+              View page
+            </a>
+            {c.collectionAddress && (
+              <a className="btn ghost small-btn" href={solscanAccount(c.collectionAddress)} target="_blank" rel="noopener noreferrer">
+                On-chain
+              </a>
+            )}
+          </span>
+        </div>
+        {error && <p className="error">{error}</p>}
+        <div className="tools-grid">
+          <PageDetails key={c.id} c={c} onChanged={setC} />
+          <Verify c={c} onChanged={setC} />
+          <Snapshot c={c} />
+        </div>
+      </div>
+    );
+  }
   if (!['LIVE', 'ENDING', 'CLOSED'].includes(c.status)) {
     return (
       <div className="card center signin-card">

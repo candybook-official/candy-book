@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Img from './Img';
+import { track } from './client';
 
 // Featured projects on the home page (managed in /admin > Featured). One banner sits still; two or more
 // slide every 6 seconds, pause while hovered or focused, and can be swiped, stepped with the arrows or
@@ -11,6 +12,7 @@ import Img from './Img';
 const EVERY_MS = 6000;
 
 function click(id) {
+  track('featured-click', { id });
   try {
     if (navigator.sendBeacon) navigator.sendBeacon(`/api/featured/${id}/click`);
     else fetch(`/api/featured/${id}/click`, { method: 'POST', keepalive: true }).catch(() => {});

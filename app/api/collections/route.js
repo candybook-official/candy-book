@@ -8,8 +8,8 @@ export const dynamic = 'force-dynamic';
 export const GET = route(
   async ({ request, user }) => {
     const { page, limit } = pageParams(request.url, { size: 12 });
-    const { setup, launched, total } = await listMine(user, page, limit);
-    return { setup, launched, ...pageInfo(total, page, limit) };
+    const { setup, launched, projects, total } = await listMine(user, page, limit);
+    return { setup, launched, projects, ...pageInfo(total, page, limit) };
   },
   { scope: 'collections-list', max: 60 }
 );

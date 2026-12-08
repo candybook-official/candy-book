@@ -79,7 +79,7 @@ export async function proxy(request) {
     url.pathname = '/coming-soon';
     return NextResponse.rewrite(url);
   }
-  const open = ['/coming-soon', '/og', '/api/health', '/llms.txt', '/openapi.json', '/admin', '/api/me'];
+  const open = ['/coming-soon', '/og', '/api/health', '/llms.txt', '/openapi.json', '/admin', '/api/me', '/api/discord/interactions'];
   if (open.includes(pathname) || pathname === '/docs' || pathname.startsWith('/docs/') || pathname === '/api/admin' || pathname.startsWith('/api/admin/')) {
     return NextResponse.next();
   }
