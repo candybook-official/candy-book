@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { usePrivy } from '@privy-io/react-auth';
 import { useCreateWallet, useSignMessage, useSignTransaction, useWallets } from '@privy-io/react-auth/solana';
 import { runtimeSymbol } from './runtime';
+import { celebrate } from './celebrate';
 
 // Shared client helpers for the launchpad pages: API calls with the Privy token, wallet signing,
 // and the prepare -> (top up) -> review -> sign -> send flow.
@@ -378,6 +379,7 @@ export function useTxFlow(walletAddress, { prepareUrl, prepareBody, submitUrl })
       const r = await api(submitUrl, { method: 'POST', body: { id: prepared.id, signed } });
       setResult(r);
       setStage('done');
+      if (r?.nft) celebrate([r.nft]);
       track('transaction', { flow: submitUrl.replace(/^\/api\//, ''), action: lastBody.current?.action ?? null });
     } catch (e) {
       fail(e);

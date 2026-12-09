@@ -5,6 +5,7 @@ import { Modal, TxSteps, WalletCancelled, short, solscanAccount, solscanTx, symb
 import Pager from './Pager';
 import Loader from './Loader';
 import Img from './Img';
+import { celebrate } from './celebrate';
 
 // The Candybook marketplace: listings, offers and sales, on collection pages, NFT pages and the wallet.
 
@@ -169,13 +170,15 @@ export function BatchModal({ job, onClose }) {
 
   async function run() {
     setRunning(true);
+    const got = []; // NFTs bought or minted, for the celebration at the end
     for (let i = 0; i < prep.batch.length; i++) {
       const t = prep.batch[i];
       try {
         set(t.id, 'signing');
         const signed = await sign(t.transaction);
         set(t.id, 'sending');
-        await api(job.submitUrl ?? MARKET.submitUrl, { method: 'POST', body: { id: t.id, signed } });
+        const r = await api(job.submitUrl ?? MARKET.submitUrl, { method: 'POST', body: { id: t.id, signed } });
+        if (r?.nft) got.push(r.nft);
         set(t.id, 'done');
       } catch (e) {
         if (e instanceof WalletCancelled) {
@@ -188,6 +191,7 @@ export function BatchModal({ job, onClose }) {
     }
     setRunning(false);
     setFinished(true);
+    if (got.length) celebrate(got);
   }
 
   const label = (v) => (v === 'signing' ? 'Approve in your wallet…' : v === 'sending' ? 'Sending…' : v === 'done' ? 'Done ✓' : v === 'skipped' ? 'Skipped' : v);

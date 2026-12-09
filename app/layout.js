@@ -1,5 +1,6 @@
 import './globals.css';
 import Providers from '../components/Providers';
+import CandyCelebration from '../components/CandyCelebration';
 import { pageMeta } from '../lib/meta';
 import { publicRuntime } from '../lib/config';
 
@@ -46,6 +47,7 @@ export default function RootLayout({ children }) {
       </head>
       <body>
         <Providers>{children}</Providers>
+        <CandyCelebration />
       </body>
     </html>
   );

@@ -8019,3 +8019,290 @@ a.home-feature:hover {
     padding: 0 12px;
   }
 }
+
+/* ── candy celebration after a mint or buy (components/CandyCelebration.js) ── */
+.cbc-root {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  background: radial-gradient(circle at 50% 45%, rgba(255, 143, 194, 0.35), rgba(42, 24, 48, 0.72) 70%);
+  animation: cbc-fade 0.25s ease;
+  overflow-y: auto;
+}
+
+.cbc-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.cbc-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 400px;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 22px;
+  background: var(--surface);
+  color: var(--text);
+  border: 3px solid var(--outline);
+  border-radius: 30px;
+  box-shadow: 0 8px 0 var(--outline);
+  text-align: center;
+  animation: cbc-card-in 0.55s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+.cbc-title {
+  margin: 0;
+  font-family: Fredoka, system-ui, sans-serif;
+  font-size: 26px;
+  line-height: 1.15;
+}
+
+.cbc-stage {
+  position: relative;
+  width: 100%;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.cbc-pop {
+  animation: cbc-pop 0.6s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+.cbc-art {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  max-width: 46vh;
+  margin: 0 auto;
+  border: 3px solid var(--outline);
+  border-radius: 24px;
+  overflow: hidden;
+  background: linear-gradient(135deg, #FFE1EF, #EDE6FF 55%, #D6F6EA);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cbc-art.loading {
+  background-image: linear-gradient(100deg, #FFD3E6 30%, #FFF6EE 50%, #D9C8FF 70%);
+  background-size: 300% 100%;
+  animation: img-shimmer 1.3s ease-in-out infinite;
+}
+
+.cbc-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  -webkit-user-drag: none;
+}
+
+.cbc-art.loading img {
+  opacity: 0;
+}
+
+.cbc-art-fallback {
+  width: 46%;
+  height: 46%;
+}
+
+.cbc-mystery {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  border: 2px solid var(--outline);
+  border-radius: 999px;
+  background: #FFE27A;
+  color: #3A2140;
+  font-family: Fredoka, system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.cbc-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid var(--outline);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 3px 0 var(--outline);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.cbc-arrow:hover {
+  transform: scale(1.08);
+}
+
+.cbc-arrow:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.cbc-arrow.prev {
+  left: -14px;
+}
+
+.cbc-arrow.next {
+  right: -14px;
+}
+
+.cbc-info {
+  min-width: 0;
+  width: 100%;
+  animation: cbc-fade 0.35s ease;
+}
+
+.cbc-name {
+  margin: 0;
+  font-family: Fredoka, system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+
+.cbc-col {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.cbc-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+
+.cbc-dots button {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cbc-dots button::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--outline);
+  border-radius: 999px;
+  background: var(--surface);
+  transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+.cbc-dots button.on::before {
+  width: 22px;
+  background: #FF8FC2;
+}
+
+.cbc-count {
+  margin: 0;
+  font-family: Fredoka, system-ui, sans-serif;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.cbc-actions {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+}
+
+@keyframes cbc-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes cbc-card-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6) translateY(30px);
+  }
+}
+
+@keyframes cbc-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.3) rotate(-8deg);
+  }
+  60% {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 640px) {
+  .cbc-root {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .cbc-card {
+    gap: 12px;
+    padding: 18px 16px;
+    border-radius: 26px;
+  }
+  .cbc-title {
+    font-size: 22px;
+  }
+  .cbc-art {
+    max-width: 42vh;
+    border-radius: 20px;
+  }
+  .cbc-arrow {
+    width: 40px;
+    height: 40px;
+    margin-top: -20px;
+  }
+  .cbc-arrow.prev {
+    left: -8px;
+  }
+  .cbc-arrow.next {
+    right: -8px;
+  }
+  .cbc-name {
+    font-size: 18px;
+  }
+  .cbc-actions {
+    flex-direction: column-reverse;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cbc-root,
+  .cbc-card,
+  .cbc-pop,
+  .cbc-info {
+    animation: none;
+  }
+}
