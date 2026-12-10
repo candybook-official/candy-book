@@ -59,9 +59,10 @@ export function Tile({ url, pending, error, caption, picked, onClick, children, 
 }
 
 /** Pick (upload) one or more images; shows them with a remove button. `value` = file paths. */
-export function ImagePick({ value, onChange, multiple = false, max = 10, label = 'Add image' }) {
+export function ImagePick({ value, onChange, multiple = false, max = 10, label = 'Add image', urls: known }) {
   const upload = useAiUpload();
-  const [urls, setUrls] = useState({});
+  const [added, setUrls] = useState({});
+  const urls = { ...(known ?? {}), ...added };
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState('');
   const list = (Array.isArray(value) ? value : value ? [value] : []).filter(Boolean);
@@ -173,7 +174,7 @@ function FieldInput({ f, value, set }) {
 }
 
 /** The model's inputs as a form. `hide` = keys this screen fills itself. */
-export function ModelFields({ fields, value, onChange, hide = [] }) {
+export function ModelFields({ fields, value, onChange, hide = [], after = {} }) {
   const [more, setMore] = useState(false);
   const shown = fields.filter((f) => !hide.includes(f.key));
   const main = shown.filter((f) => MAIN.has(f.key) || f.required || f.type === 'image' || f.type === 'images');
@@ -186,6 +187,7 @@ export function ModelFields({ fields, value, onChange, hide = [] }) {
         {f.required ? ' *' : ''}
       </span>
       <FieldInput f={f} value={value?.[f.key]} set={set(f.key)} />
+      {after[f.key]}
       {f.description && f.key !== 'prompt' && <span className="note small">{f.description.slice(0, 160)}</span>}
     </div>
   );
@@ -311,7 +313,7 @@ export function CostLine({ quote, error, loading }) {
   if (!quote) return loading ? <div className="ai-cost note small">Working out the price…</div> : null;
   return (
     <div className="ai-cost">
-      <span>AI generator charges</span>
+      <span>AI generator charges{quote.upTo ? ' (up to)' : ''}</span>
       <b>{money(quote.total)}</b>
     </div>
   );
@@ -415,6 +417,7 @@ export function useCharge() {
       <Modal title={ask.what} onClose={() => close(false)}>
         <div className="stack">
           <CostLine quote={ask.quote} />
+          {ask.quote.upTo && <p className="note small">Charged as it goes, only for what it uses. The rest stays in your credits.</p>}
           <p className="note small">Your AI credits: {money(ask.quote.balance)}</p>
           {!ask.quote.enough && <p className="warn">Not enough AI credits for this. Add credits first.</p>}
           <div className="row">
@@ -436,4 +439,153 @@ export function useCharge() {
     )
   ) : null;
   return [run, ui];
+}
+
+// ── the AI writer ──
+
+/** A small sparkle for the AI writer's buttons. */
+export function Sparkle() {
+  return (
+    <svg className="ai-sparkle" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 2 Q13.2 10.8 22 12 Q13.2 13.2 12 22 Q10.8 13.2 2 12 Q10.8 10.8 12 2 Z" fill="currentColor" />
+    </svg>
+  );
+}
+
+/** "✦ Write with AI"-style button. */
+export function WriteButton({ onClick, disabled, children = 'Write with AI', className = '' }) {
+  return (
+    <button type="button" className={`btn ghost small ai-write ${className}`.trim()} onClick={onClick} disabled={disabled}>
+      <Sparkle />
+      <span>{children}</span>
+    </button>
+  );
+}
+
+/**
+ * The AI writer. `write(kind, payload, { title, text, placeholder, hint })` asks first (with an optional
+ * note for the AI and what it can cost) and resolves the result, or null when cancelled.
+ * `write(kind, payload, { direct: true })` runs straight away and throws on errors.
+ */
+export function useWriter() {
+  const api = useApi();
+  const [ask, setAsk] = useState(null);
+  const [hint, setHint] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [info, setInfo] = useState(null);
+  const [adding, setAdding] = useState(false);
+  const [minUsd, setMinUsd] = useState(25);
+
+  const loadInfo = useCallback(() => {
+    api('/api/ai/write')
+      .then(setInfo)
+      .catch(() => undefined);
+  }, [api]);
+
+  const run = useCallback(
+    async (kind, payload, note) => {
+      const r = await api('/api/ai/write', { method: 'POST', body: { ...payload, kind, ...(note ? { hint: note } : {}) } });
+      setInfo((i) => (i ? { ...i, balance: r.balance } : i));
+      return r.result;
+    },
+    [api]
+  );
+
+  const write = useCallback(
+    (kind, payload = {}, opts = {}) => {
+      if (opts.direct) return run(kind, payload);
+      loadInfo();
+      return new Promise((resolve) => {
+        setHint(opts.hint ?? '');
+        setError('');
+        setBusy(false);
+        setAsk({ kind, payload, ...opts, resolve });
+      });
+    },
+    [run, loadInfo]
+  );
+
+  useEffect(() => {
+    if (ask && info && info.balance < info.max) api('/api/ai/credits').then((r) => setMinUsd(r.minTopupUsd)).catch(() => undefined);
+  }, [ask, info, api]);
+
+  const close = (v) => {
+    ask?.resolve(v);
+    setAsk(null);
+    setBusy(false);
+  };
+
+  async function go() {
+    setBusy(true);
+    setError('');
+    try {
+      close(await run(ask.kind, ask.payload, hint.trim()));
+    } catch (e) {
+      setError(e.message);
+      setBusy(false);
+    }
+  }
+
+  const short = info && info.balance < info.max;
+  const ui = ask ? (
+    adding ? (
+      <AddCredits
+        minUsd={minUsd}
+        onClose={() => {
+          setAdding(false);
+          loadInfo();
+        }}
+      />
+    ) : (
+      <Modal title={ask.title || 'Write with AI'} onClose={() => !busy && close(null)}>
+        <div className="stack">
+          {ask.text && <p className="note">{ask.text}</p>}
+          {ask.askHint !== false && (
+            <label className="field">
+              <span className="label">Anything it should know? (optional)</span>
+              <textarea
+                className="input area"
+                rows={2}
+                maxLength={600}
+                value={hint}
+                onChange={(e) => setHint(e.target.value)}
+                placeholder={ask.placeholder || 'cute candy creatures, pastel colors, a little spooky'}
+                disabled={busy}
+              />
+            </label>
+          )}
+          {info ? (
+            <>
+              <div className="ai-cost">
+                <span>AI generator charges (up to)</span>
+                <b>{money(info.max)}</b>
+              </div>
+              <p className="note small">You only pay for what it uses; the rest stays in your credits. Your AI credits: {money(info.balance)}</p>
+            </>
+          ) : (
+            <div className="ai-cost note small">Working out the price…</div>
+          )}
+          {short && <p className="warn">Not enough AI credits for this. Add credits first.</p>}
+          {error && <p className="error">{error}</p>}
+          <div className="row">
+            <button type="button" className="btn ghost grow" onClick={() => close(null)} disabled={busy}>
+              Cancel
+            </button>
+            {short ? (
+              <button type="button" className="btn primary grow" onClick={() => setAdding(true)}>
+                Add credits
+              </button>
+            ) : (
+              <button type="button" className="btn primary grow ai-write-go" onClick={go} disabled={busy || !info} autoFocus>
+                <Sparkle />
+                <span>{busy ? 'Writing…' : 'Write'}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </Modal>
+    )
+  ) : null;
+  return { write, ui, info, loadInfo };
 }

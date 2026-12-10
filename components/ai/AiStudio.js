@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Modal, useApi, useMe } from '../client';
 import { SignInCard } from '../SignInGate';
 import Loader from '../Loader';
-import { CostLine, CreditsBar, ImagePick, ModelFields, ModelPicker, Tile, cleanValues, money, useCharge, usePoll } from './shared';
+import { CostLine, CreditsBar, ImagePick, ModelFields, ModelPicker, Tile, WriteButton, cleanValues, money, useCharge, usePoll, useWriter } from './shared';
 
 // The AI Generator page: make images, build collections, train styles, see past runs.
 
@@ -18,6 +18,7 @@ const TABS = [
 
 const MODES = [
   { id: 'traits', title: 'Trait layers', text: 'The AI draws each trait (backgrounds, bodies, hats…) as its own layer; we stack them into every NFT with exact attributes and rarity.' },
+  { id: 'remix', title: 'From your images', text: 'Have a few images? Every NFT starts from one of them and keeps your character and style, with new outfits, backgrounds and more. Your originals can be NFTs too.' },
   { id: 'variations', title: 'Prompt variations', text: 'One prompt template with lists of options; every NFT is its own image. Review them all and re-roll any you don’t like.' },
   { id: 'freeform', title: 'Pick your images', text: '1/1s and small sets: pick images you made (or upload your own) and type each one’s traits.' },
 ];
@@ -119,6 +120,7 @@ function CreateTab({ data, reload, onCollections }) {
   const [picked, setPicked] = useState(new Set());
   const [adding, setAdding] = useState(false);
   const [charge, chargeUi] = useCharge();
+  const writer = useWriter();
   const resultsRef = useRef(null);
 
   const body = useMemo(() => ({ model: modelId, input: cleanValues(values), style: style || null }), [modelId, values, style]);
@@ -220,7 +222,28 @@ function CreateTab({ data, reload, onCollections }) {
                 </select>
               </label>
             )}
-            <ModelFields fields={model.fields} value={values} onChange={setValues} />
+            <ModelFields
+              fields={model.fields}
+              value={values}
+              onChange={setValues}
+              after={{
+                prompt: (
+                  <WriteButton
+                    className="ai-self-start"
+                    onClick={async () => {
+                      const r = await writer.write('prompt', { purpose: 'image', text: values.prompt ?? '' }, {
+                        title: values.prompt ? 'Make my prompt better' : 'Write a prompt',
+                        text: values.prompt ? 'The AI adds detail to your prompt: subject, colors, lighting and style.' : 'Say what you want and the AI writes a detailed prompt.',
+                        placeholder: 'a gummy bear astronaut',
+                      });
+                      if (r?.prompt) setValues((v) => ({ ...v, prompt: r.prompt }));
+                    }}
+                  >
+                    {values.prompt ? 'Make my prompt better' : 'Write a prompt with AI'}
+                  </WriteButton>
+                ),
+              }}
+            />
             {needs ? <p className="note small">Fill in the fields marked * to see the price.</p> : <CostLine quote={quote} error={qErr} loading />}
             {error && <p className="error">{error}</p>}
             <button type="button" className="btn primary" disabled={busy || !quote} onClick={go} data-umami-event="ai-generate">
@@ -261,6 +284,7 @@ function CreateTab({ data, reload, onCollections }) {
       </div>
       {adding && <AddToCollection files={[...picked]} onClose={() => setAdding(false)} />}
       {chargeUi}
+      {writer.ui}
     </div>
   );
 }
@@ -271,8 +295,13 @@ function CollectionsTab() {
   const [list, setList] = useState(null);
   const [name, setName] = useState('');
   const [mode, setMode] = useState('traits');
+  const [refs, setRefs] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  useEffect(() => {
+    const m = new URLSearchParams(window.location.search).get('mode');
+    if (MODES.some((x) => x.id === m)) setMode(m);
+  }, []);
   useEffect(() => {
     api('/api/ai/projects')
       .then((r) => setList(r.projects))
@@ -283,7 +312,7 @@ function CollectionsTab() {
     setBusy(true);
     setError('');
     try {
-      const r = await api('/api/ai/projects', { method: 'POST', body: { name, mode } });
+      const r = await api('/api/ai/projects', { method: 'POST', body: { name, mode, ...(mode === 'remix' && refs.length ? { config: { refs } } : {}) } });
       router.push(`/ai/collections/${r.project.id}`);
     } catch (err) {
       setError(err.message);
@@ -309,6 +338,12 @@ function CollectionsTab() {
             </label>
           ))}
         </div>
+        {mode === 'remix' && (
+          <div className="field">
+            <span className="label">Your images (you can add more later)</span>
+            <ImagePick value={refs} onChange={setRefs} multiple max={20} label="Add your images" />
+          </div>
+        )}
         {error && <p className="error">{error}</p>}
         <button type="submit" className="btn primary" disabled={busy || !name.trim()}>
           {busy ? 'Creating…' : 'Start'}

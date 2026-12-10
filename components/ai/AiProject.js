@@ -5,34 +5,41 @@ import { useRouter } from 'next/navigation';
 import { Modal, useApi, useConfirm, useMe } from '../client';
 import { SignInCard } from '../SignInGate';
 import Loader from '../Loader';
-import { CreditsBar, ModelFields, ModelList, Tile, cleanValues, useAiUpload, useCharge, usePoll } from './shared';
+import { CreditsBar, ImagePick, ModelFields, ModelList, Sparkle, Tile, WriteButton, cleanValues, money, useAiUpload, useCharge, usePoll, useWriter } from './shared';
 
-// Building a collection with the AI Generator: settings, the NFTs, collection art, then the zip and launch.
+// Building a collection with the AI Generator: settings, the NFTs, their metadata, collection art, then
+// the zip and launch. The AI writer can fill in almost every text box.
 
-const MODE_TITLE = { traits: 'Trait layers', variations: 'Prompt variations', freeform: 'Picked images' };
+const MODE_TITLE = { traits: 'Trait layers', variations: 'Prompt variations', freeform: 'Picked images', remix: 'From your images' };
+const META_MSG = 'Writing metadata';
+const isVar = (mode) => mode === 'variations' || mode === 'remix';
 const uid = () => Math.random().toString(36).slice(2, 10);
 const pct = (n) => Math.round(Number(n) * 100);
 
 // ── shared model settings ──
 
-function ModelSettings({ project, models, styles, config, setConfig, hide }) {
+function ModelSettings({ project, models, styles, config, setConfig, hide, no }) {
   const model = models.find((m) => m.id === config.model);
   const [open, setOpen] = useState(!config.model);
+  const remix = project.mode === 'remix';
+  // From your images: the image inputs are filled with your images, one per NFT.
+  const hidden = remix && model ? [...hide, ...model.fields.filter((f) => f.type === 'image' || f.type === 'images').map((f) => f.key)] : hide;
   return (
     <div className="card stack">
       <div className="row between wrap gap-s">
-        <h2 className="section-title">1. Model and look</h2>
+        <h2 className="section-title">{no}. Model and look</h2>
         {model && (
           <button type="button" className="link-btn" onClick={() => setOpen((o) => !o)}>
             {open ? 'Hide models' : `Model: ${model.name} (change)`}
           </button>
         )}
       </div>
+      {remix && !model && <p className="note small">Every NFT is an edit of one of your images, so pick a model marked “Edits images”.</p>}
       {open && (
         <ModelList
           models={models}
           value={config.model}
-          filter={project.mode === 'traits' ? (m) => m.category === 'text-to-image' || m.transparent : undefined}
+          filter={project.mode === 'traits' ? (m) => m.category === 'text-to-image' || m.transparent : remix ? (m) => m.takesImages : undefined}
           onPick={(m) => {
             setConfig({ ...config, model: m.id, params: {}, style: m.takesLoras ? config.style : null });
             setOpen(false);
@@ -44,6 +51,7 @@ function ModelSettings({ project, models, styles, config, setConfig, hide }) {
           <p className="note small">
             {model.price} per run{project.mode === 'traits' && !model.transparent ? '. Overlay layers get their background removed automatically.' : '.'}
           </p>
+          {remix && !model.takesImages && <p className="warn">This model can&apos;t take your images. Pick one marked “Edits images”.</p>}
           {model.takesLoras && styles.length > 0 && (
             <label className="field">
               <span className="label">Your style</span>
@@ -57,7 +65,7 @@ function ModelSettings({ project, models, styles, config, setConfig, hide }) {
               </select>
             </label>
           )}
-          <ModelFields fields={model.fields} value={config.params ?? {}} onChange={(params) => setConfig({ ...config, params })} hide={hide} />
+          <ModelFields fields={model.fields} value={config.params ?? {}} onChange={(params) => setConfig({ ...config, params })} hide={hidden} />
         </>
       )}
     </div>
@@ -66,7 +74,38 @@ function ModelSettings({ project, models, styles, config, setConfig, hide }) {
 
 // ── traits ──
 
-function TraitsEditor({ project, config, setConfig, onRedo }) {
+/** "Use my image" for one trait option: your own art instead of an AI run. */
+function OwnArt({ onPick }) {
+  const upload = useAiUpload();
+  const [busy, setBusy] = useState(null);
+  const [error, setError] = useState('');
+  async function pick(e) {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    setError('');
+    setBusy(0);
+    try {
+      const [up] = await upload([f], setBusy);
+      onPick(up);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(null);
+    }
+  }
+  return (
+    <>
+      <label className="link-btn small">
+        {busy != null ? `Uploading… ${Math.round(busy * 100)}%` : 'Use my own image'}
+        <input type="file" accept="image/*" hidden onChange={pick} disabled={busy != null} />
+      </label>
+      {error && <span className="error small">{error}</span>}
+    </>
+  );
+}
+
+function TraitsEditor({ project, config, setConfig, onRedo, write, no }) {
   const layers = config.layers ?? [];
   const setLayer = (i, l) => setConfig({ ...config, layers: layers.map((x, k) => (k === i ? l : x)) });
   const move = (i, d) => {
@@ -76,10 +115,39 @@ function TraitsEditor({ project, config, setConfig, onRedo }) {
     setConfig({ ...config, layers: n });
   };
   const live = new Map((project.config.layers ?? []).flatMap((l) => l.options.map((o) => [`${l.id}/${o.id}`, o])));
+  const made = (project.config.layers ?? []).some((l) => l.options.some((o) => o.url && !o.upload));
+
+  async function plan() {
+    const r = await write('traits', { projectId: project.id, look: config.stylePrompt }, {
+      title: 'Plan the layers with AI',
+      text: `The AI plans the layers, every trait's prompt and how rare it is. It replaces the layers below${made ? ' (traits already made are dropped)' : ''}. Nothing is drawn until you press “Make the missing traits”.`,
+      placeholder: 'chunky candy critters with hats, sunglasses and snacks',
+    });
+    if (!r) return;
+    setConfig({
+      ...config,
+      stylePrompt: r.look || config.stylePrompt,
+      layers: r.layers.map((l) => ({ id: uid(), name: l.name, kind: l.kind, box: l.box, options: l.options.map((o) => ({ id: uid(), name: o.name, prompt: o.prompt, weight: o.weight, upload: null })) })),
+    });
+  }
+  async function more(i) {
+    const l = layers[i];
+    const r = await write('options', { projectId: project.id, target: 'layer', name: l.name, existing: l.options.map((o) => o.name).filter(Boolean), count: 6 }, {
+      title: `More options for ${l.name || 'this layer'}`,
+      text: 'The AI suggests new traits for this layer, with prompts and rarity. They are added at the end.',
+      placeholder: 'a few rare golden ones',
+    });
+    if (!r) return;
+    setLayer(i, { ...l, options: [...l.options, ...r.options.slice(0, Math.max(0, 60 - l.options.length)).map((o) => ({ id: uid(), name: o.name, prompt: o.prompt, weight: o.weight, upload: null }))] });
+  }
+
   return (
     <div className="card stack">
-      <h2 className="section-title">2. Layers</h2>
-      <p className="note small">Layers stack top to bottom: the first is the back. Each option is one trait the AI draws; the weight sets how often it shows up.</p>
+      <div className="row between wrap gap-s">
+        <h2 className="section-title">{no}. Layers</h2>
+        <WriteButton onClick={plan}>Plan the layers with AI</WriteButton>
+      </div>
+      <p className="note small">Layers stack top to bottom: the first is the back. Each option is one trait the AI draws (or your own image); the weight sets how often it shows up.</p>
       <div className="ai-look">
         <label className="field">
           <span className="label">Look (added to every layer prompt)</span>
@@ -142,9 +210,11 @@ function TraitsEditor({ project, config, setConfig, onRedo }) {
           {l.options.map((o, k) => {
             const lv = live.get(`${l.id}/${o.id}`);
             const setOpt = (patch) => setLayer(i, { ...l, options: l.options.map((x, m) => (m === k ? { ...x, ...patch } : x)) });
+            // Your own image (just picked, or saved), else the AI's.
+            const url = o.upload ? o.uploadUrl || (lv?.upload === o.upload ? lv.url : null) : lv && !lv.upload ? lv.url : null;
             return (
               <div key={o.id} className="ai-opt">
-                <Tile url={lv?.url} pending={lv?.pending} error={lv?.error} />
+                <Tile url={url} pending={!o.upload && lv?.pending} error={!o.upload ? lv?.error : null} caption={o.upload ? 'Your image' : ''} />
                 <div className="stack tight">
                   <div className="ai-row-inputs">
                     <input className="input" maxLength={40} value={o.name} onChange={(e) => setOpt({ name: e.target.value })} placeholder="Trait name" aria-label="Trait name" />
@@ -156,19 +226,35 @@ function TraitsEditor({ project, config, setConfig, onRedo }) {
                       ✕
                     </button>
                   </div>
-                  <input className="input" maxLength={1000} value={o.prompt} onChange={(e) => setOpt({ prompt: e.target.value })} placeholder={l.kind === 'background' ? 'soft pink sky with clouds' : 'a red baseball cap, front view'} aria-label="Prompt" />
-                  {lv?.url && !lv.pending && (
-                    <button type="button" className="link-btn small" style={{ alignSelf: 'flex-start' }} onClick={() => onRedo(`${l.id}/${o.id}`)}>
-                      Redo this one
-                    </button>
+                  {o.upload ? (
+                    <p className="note small">{l.kind === 'overlay' ? 'Uses your image. For an overlay, use a PNG with a transparent background.' : 'Uses your image.'}</p>
+                  ) : (
+                    <input className="input" maxLength={1000} value={o.prompt} onChange={(e) => setOpt({ prompt: e.target.value })} placeholder={l.kind === 'background' ? 'soft pink sky with clouds' : 'a red baseball cap, front view'} aria-label="Prompt" />
                   )}
+                  <div className="ai-opt-links">
+                    {o.upload ? (
+                      <button type="button" className="link-btn small" onClick={() => setOpt({ upload: null, uploadUrl: null })}>
+                        Use AI instead
+                      </button>
+                    ) : (
+                      <OwnArt onPick={(up) => setOpt({ upload: up.file, uploadUrl: up.url })} />
+                    )}
+                    {!o.upload && lv?.url && !lv.upload && !lv.pending && (
+                      <button type="button" className="link-btn small" onClick={() => onRedo(`${l.id}/${o.id}`)}>
+                        Redo this one
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             );
           })}
-          <button type="button" className="btn ghost small" onClick={() => setLayer(i, { ...l, options: [...l.options, { id: uid(), name: '', prompt: '', weight: 1 }] })}>
-            + Add option
-          </button>
+          <div className="ai-btns">
+            <button type="button" className="btn ghost small" onClick={() => setLayer(i, { ...l, options: [...l.options, { id: uid(), name: '', prompt: '', weight: 1, upload: null }] })}>
+              + Add option
+            </button>
+            <WriteButton onClick={() => more(i)}>Suggest options</WriteButton>
+          </div>
         </div>
       ))}
       {layers.length < 12 && (
@@ -192,8 +278,15 @@ const parseLines = (text) =>
     })
     .filter((o) => o.value);
 
-function SlotEditor({ slot, onChange, onRemove }) {
+function SlotEditor({ slot, onChange, onRemove, onMore }) {
   const [text, setText] = useState(() => optLines(slot.options));
+  async function more() {
+    const added = await onMore(slot);
+    if (!added?.length) return;
+    const options = [...slot.options, ...added].slice(0, 60);
+    setText(optLines(options));
+    onChange({ ...slot, options });
+  }
   return (
     <div className="ai-layer stack gap-s">
       <div className="ai-slot-head">
@@ -214,25 +307,70 @@ function SlotEditor({ slot, onChange, onRemove }) {
         placeholder={'one option per line\nadd *3 to make one 3× as common'}
         aria-label={`${slot.trait} options`}
       />
+      <WriteButton onClick={more} className="ai-self-start">
+        Suggest options
+      </WriteButton>
     </div>
   );
 }
 
-function VariationsEditor({ config, setConfig }) {
+function VariationsEditor({ project, config, setConfig, write, gen, bump, no }) {
   const slots = config.slots ?? [];
   const [key, setKey] = useState('');
+  const remix = project.mode === 'remix';
   const used = [...(config.template ?? '').matchAll(/\{([a-z0-9_]+)\}/gi)].map((m) => m[1].toLowerCase());
   const missing = used.filter((k) => !slots.some((s) => s.key === k));
+
+  async function plan() {
+    const refs = config.refs ?? [];
+    if (remix && !refs.length) return;
+    const r = await write(remix ? 'analyze' : 'variations', { projectId: project.id, ...(remix ? { files: refs.slice(0, 8) } : {}) }, {
+      title: remix ? 'Write the prompt from your images' : 'Write the template with AI',
+      text: remix
+        ? 'The AI looks at your images and writes what changes in each NFT, with lists of traits and how rare each one is. It replaces the template and lists below.'
+        : 'The AI writes the prompt template and a list of options for each trait, with how rare each one is. It replaces the template and lists below.',
+      placeholder: remix ? 'new outfits and backgrounds, keep the face the same' : 'cute candy creatures in different jobs',
+    });
+    if (!r) return;
+    setConfig({ ...config, template: r.template, slots: r.slots, ...(remix && r.look ? { look: r.look } : {}) });
+    bump();
+  }
+  const more = async (slot) => {
+    const r = await write('options', { projectId: project.id, target: 'slot', name: slot.trait, existing: slot.options.map((o) => o.value) }, {
+      title: `More options for ${slot.trait || slot.key}`,
+      text: `The AI suggests new options for {${slot.key}}. They are added to the end of the list.`,
+      placeholder: 'a few rare ones',
+    });
+    return r?.options ?? null;
+  };
+
   return (
     <div className="card stack">
-      <h2 className="section-title">2. Prompt</h2>
+      <div className="row between wrap gap-s">
+        <h2 className="section-title">
+          {no}. {remix ? 'What changes in each NFT' : 'Prompt'}
+        </h2>
+        <WriteButton onClick={plan} disabled={remix && !(config.refs ?? []).length}>
+          {remix ? 'Write it from my images' : 'Write it with AI'}
+        </WriteButton>
+      </div>
       <label className="field">
-        <span className="label">Template</span>
+        <span className="label">{remix ? 'Edit prompt' : 'Template'}</span>
         <textarea className="input area" rows={3} maxLength={1500} value={config.template ?? ''} onChange={(e) => setConfig({ ...config, template: e.target.value })} />
-        <span className="note small">Put each changing part in braces, like {'{creature}'}. Each one becomes a trait.</span>
+        <span className="note small">
+          {remix
+            ? 'Each NFT starts from one of your images. Say what to keep and what to change; put each changing part in braces, like {outfit}. Each one becomes a trait.'
+            : 'Put each changing part in braces, like {creature}. Each one becomes a trait.'}
+        </span>
       </label>
       {slots.map((s, i) => (
-        <SlotEditor key={s.key} slot={s} onChange={(n) => setConfig({ ...config, slots: slots.map((x, k) => (k === i ? n : x)) })} onRemove={() => setConfig({ ...config, slots: slots.filter((_, k) => k !== i) })} />
+        <SlotEditor
+          key={`${s.key}-${gen}`}
+          slot={s}
+          onChange={(n) => setConfig({ ...config, slots: slots.map((x, k) => (k === i ? n : x)) })}
+          onRemove={() => setConfig({ ...config, slots: slots.filter((_, k) => k !== i) })}
+          onMore={more}
+        />
       ))}
       {missing.map((k) => (
         <button key={k} type="button" className="btn ghost small" onClick={() => setConfig({ ...config, slots: [...slots, { key: k, trait: k[0].toUpperCase() + k.slice(1).replace(/_/g, ' '), options: [] }] })}>
@@ -259,14 +397,68 @@ function VariationsEditor({ config, setConfig }) {
   );
 }
 
+// ── from your images ──
+
+function RefsEditor({ project, config, setConfig, write, onDetails, bump, no }) {
+  const refs = config.refs ?? [];
+  const urls = useMemo(() => Object.fromEntries((project.refs ?? []).map((r) => [r.file, r.url])), [project.refs]);
+  async function read() {
+    const r = await write('analyze', { projectId: project.id, files: refs.slice(0, 8) }, {
+      title: 'Read my images with AI',
+      text: 'The AI looks at your images and plans the collection: a description, a symbol, what changes in each NFT and the trait lists. You can change anything after.',
+      placeholder: 'make them pirates, keep the face the same',
+    });
+    if (!r) return;
+    setConfig({ ...config, template: r.template, slots: r.slots, look: r.look || config.look });
+    bump();
+    onDetails({ description: r.description, symbol: r.symbol });
+  }
+  return (
+    <div className="card stack">
+      <div className="row between wrap gap-s">
+        <h2 className="section-title">{no}. Your images</h2>
+        <WriteButton onClick={read} disabled={!refs.length}>
+          Read my images with AI
+        </WriteButton>
+      </div>
+      <p className="note small">Add 1 to 20 images of your character or art. Every NFT starts from one of them, so the whole collection keeps your look.</p>
+      <ImagePick value={refs} onChange={(next) => setConfig({ ...config, refs: next })} multiple max={20} label="Add your images" urls={urls} />
+      <div className="ai-ref-opts">
+        <label className="field">
+          <span className="label">Which image each NFT starts from</span>
+          <select className="input" value={config.refStrategy ?? 'even'} onChange={(e) => setConfig({ ...config, refStrategy: e.target.value })}>
+            <option value="even">Spread evenly across my images</option>
+            <option value="random">Pick at random</option>
+          </select>
+        </label>
+        <label className="ai-tick">
+          <input type="checkbox" checked={Boolean(config.includeOriginals)} onChange={(e) => setConfig({ ...config, includeOriginals: e.target.checked })} />
+          <span>Put my own images in the collection too</span>
+        </label>
+      </div>
+      {refs.length >= 4 && (
+        <p className="note small">
+          Want an even closer match? <a className="link" href="/ai?tab=styles">Train a style</a> on your images, then use it with a model marked “Styles”.
+        </p>
+      )}
+    </div>
+  );
+}
+
 // ── items ──
 
-function ItemModal({ project, item, onClose, onChanged, run }) {
+function ItemModal({ project, item, onClose, onChanged, run, write, writerMax }) {
   const api = useApi();
   const [attrs, setAttrs] = useState(item.attributes.length ? item.attributes : [{ trait_type: '', value: '' }]);
   const [prompt, setPrompt] = useState(item.prompt ?? '');
+  const [name, setName] = useState(item.customName ?? '');
+  const [description, setDescription] = useState(item.description ?? '');
   const [busy, setBusy] = useState(false);
+  const [writing, setWriting] = useState(false);
   const [error, setError] = useState('');
+  const canPrompt = isVar(project.mode) && !item.original;
+  // Trait layers and template lists give exact traits; the AI only fills them in for picked images.
+  const aiTraits = project.mode === 'freeform' || project.mode === 'remix' || !item.attributes.length;
   const act = async (body) => {
     setBusy(true);
     setError('');
@@ -281,14 +473,62 @@ function ItemModal({ project, item, onClose, onChanged, run }) {
       setBusy(false);
     }
   };
-  const save = () => act({ action: 'item', idx: item.idx, attributes: attrs.filter((a) => a.trait_type && a.value), ...(project.mode === 'variations' ? { prompt } : {}) });
+  const save = () =>
+    act({
+      action: 'item',
+      idx: item.idx,
+      name,
+      description,
+      attributes: attrs.filter((a) => a.trait_type && a.value),
+      ...(canPrompt ? { prompt } : {}),
+    });
+  async function ai() {
+    setWriting(true);
+    setError('');
+    try {
+      const r = await write('item', { projectId: project.id, idx: item.idx }, { direct: true });
+      if (r.name) setName(r.name);
+      if (r.description) setDescription(r.description);
+      if (aiTraits && r.attributes?.length) setAttrs(r.attributes);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setWriting(false);
+    }
+  }
   return (
     <Modal title={item.name} onClose={onClose} wide>
       <div className="stack">
-        <div style={{ maxWidth: 360, width: '100%', alignSelf: 'center' }}>
+        <div className="ai-item-art">
           <Tile url={item.url} pending={item.pending} error={item.error} />
+          {item.ref && !item.original && (
+            <div className="ai-item-ref">
+              <span className="note small">Starts from</span>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={item.ref} alt="" />
+            </div>
+          )}
         </div>
-        {project.mode === 'variations' && (
+        {item.url && (
+          <div className="ai-write-row">
+            <WriteButton onClick={ai} disabled={writing || busy}>
+              {writing ? 'Writing…' : 'Write with AI'}
+            </WriteButton>
+            <span className="note small">
+              Fills in the name, description{aiTraits ? ' and traits' : ''} below{writerMax != null ? `, up to ${money(writerMax)} from your AI credits` : ''}. Nothing is saved until you press Save.
+            </span>
+          </div>
+        )}
+        <label className="field">
+          <span className="label">Name</span>
+          <input className="input" maxLength={32} value={name} onChange={(e) => setName(e.target.value)} placeholder={`${project.name} #${item.idx + 1}`} />
+          <span className="note small">Up to 32 characters. Leave it empty for the numbered name.</span>
+        </label>
+        <label className="field">
+          <span className="label">Description</span>
+          <textarea className="input area" rows={2} maxLength={1000} value={description} onChange={(e) => setDescription(e.target.value)} placeholder={project.description || 'Empty: uses the collection description'} />
+        </label>
+        {canPrompt && (
           <label className="field">
             <span className="label">Prompt</span>
             <textarea className="input area" rows={3} maxLength={2000} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
@@ -313,7 +553,7 @@ function ItemModal({ project, item, onClose, onChanged, run }) {
         </div>
         {error && <p className="error">{error}</p>}
         <div className="ai-btns">
-          <button type="button" className="btn primary" disabled={busy} onClick={async () => (await save()) && onClose()}>
+          <button type="button" className="btn primary" disabled={busy || writing} onClick={async () => (await save()) && onClose()}>
             Save
           </button>
           {item.url && (
@@ -321,7 +561,7 @@ function ItemModal({ project, item, onClose, onChanged, run }) {
               Use as cover
             </button>
           )}
-          {project.mode === 'variations' && !item.pending && (
+          {canPrompt && !item.pending && (
             <button
               type="button"
               className="btn ghost"
@@ -334,7 +574,7 @@ function ItemModal({ project, item, onClose, onChanged, run }) {
               Re-roll
             </button>
           )}
-          {project.mode === 'freeform' && (
+          {(project.mode === 'freeform' || project.mode === 'remix') && (
             <button type="button" className="btn ghost danger" disabled={busy} onClick={async () => (await act({ action: 'remove', idx: item.idx })) && onClose()}>
               Remove
             </button>
@@ -394,7 +634,7 @@ function PickHistory({ onPick, onClose }) {
 
 // ── collection art ──
 
-function ArtPanel({ project, kind, title, hint, models, act, run }) {
+function ArtPanel({ project, kind, title, hint, models, act, run, write }) {
   const upload = useAiUpload();
   const [prompt, setPrompt] = useState('');
   const [busy, setBusy] = useState(false);
@@ -451,6 +691,19 @@ function ArtPanel({ project, kind, title, hint, models, act, run }) {
         </button>
       </div>
       <div className="ai-btn-grid">
+        <WriteButton
+          disabled={busy}
+          onClick={async () => {
+            const r = await write('prompt', { projectId: project.id, purpose: kind, text: prompt }, {
+              title: `Write the ${title.toLowerCase()} prompt`,
+              text: prompt.trim() ? 'The AI makes your prompt more detailed, in the look of your collection.' : 'The AI writes a prompt that fits your collection. Then press Generate.',
+              placeholder: kind === 'banner' ? 'all the characters at a candy fair' : 'the main character, close up',
+            });
+            if (r?.prompt) setPrompt(r.prompt.slice(0, 1500));
+          }}
+        >
+          Write the prompt
+        </WriteButton>
         {sources.map((s) => (
           <button key={s} type="button" className="btn ghost small" disabled={busy} onClick={() => act({ action: 'art', kind, source: s })}>
             {label[s]}
@@ -461,6 +714,117 @@ function ArtPanel({ project, kind, title, hint, models, act, run }) {
           <input type="file" accept="image/*" hidden onChange={file} />
         </label>
       </div>
+    </div>
+  );
+}
+
+// ── metadata ──
+
+function Rarity({ data }) {
+  if (!data.traits.length) return <p className="note small">No traits yet.</p>;
+  return (
+    <div className="ai-rarity">
+      {data.traits.map((t) => (
+        <details key={t.trait}>
+          <summary>
+            <b>{t.trait}</b>
+            <span className="note small">
+              {t.values.length} value{t.values.length === 1 ? '' : 's'}
+            </span>
+          </summary>
+          <ul>
+            {t.values.map((v) => (
+              <li key={v.value}>
+                <span className="ai-rarity-name">{v.value}</span>
+                <span className="ai-rarity-bar" aria-hidden="true">
+                  <span style={{ width: `${Math.max(2, v.pct)}%` }} />
+                </span>
+                <span className="note small ai-rarity-n">
+                  {v.count.toLocaleString('en-US')} · {v.pct}%
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ))}
+    </div>
+  );
+}
+
+function MetaPanel({ project, no, act, charge, busy, made }) {
+  const free = project.mode === 'freeform' || project.mode === 'remix';
+  const [opts, setOpts] = useState({ names: true, descriptions: true, traits: free, overwrite: false });
+  const [rarity, setRarity] = useState(null);
+  const writing = project.status === 'RENDERING' && project.message === META_MSG;
+  const otherStep = project.status === 'RENDERING' && !writing;
+  const set = (k) => (e) => setOpts((o) => ({ ...o, [k]: e.target.checked }));
+  async function go() {
+    try {
+      const { estimate: q } = await act({ action: 'meta-estimate', ...opts });
+      const ok = await charge(
+        { total: q.total, balance: q.balance, enough: q.enough, upTo: true },
+        `Write metadata for ${q.items.toLocaleString('en-US')} NFT${q.items === 1 ? '' : 's'}`
+      );
+      if (ok) await act({ action: 'meta', ...opts });
+    } catch {
+      // shown by act
+    }
+  }
+  async function showRarity() {
+    try {
+      const r = await act({ action: 'rarity' });
+      setRarity(r.rarity);
+    } catch {
+      // shown by act
+    }
+  }
+  return (
+    <div className="card stack">
+      <h2 className="section-title">{no}. Metadata</h2>
+      <p className="note small">
+        Every NFT is named “{project.name} #1”, “#2”… and gets the collection description, unless you give it its own. The AI can look at each NFT and write them for you. Tap an NFT above to edit one by hand.
+      </p>
+      <div className="ai-meta-opts">
+        <label className="ai-tick">
+          <input type="checkbox" checked={opts.names} onChange={set('names')} />
+          <span>A unique name for each NFT</span>
+        </label>
+        <label className="ai-tick">
+          <input type="checkbox" checked={opts.descriptions} onChange={set('descriptions')} />
+          <span>A description for each NFT</span>
+        </label>
+        {free && (
+          <label className="ai-tick">
+            <input type="checkbox" checked={opts.traits} onChange={set('traits')} />
+            <span>Traits from what&apos;s in each picture</span>
+          </label>
+        )}
+        <label className="ai-tick">
+          <input type="checkbox" checked={opts.overwrite} onChange={set('overwrite')} />
+          <span>Rewrite ones that already have it</span>
+        </label>
+      </div>
+      <div className="ai-btns">
+        <button type="button" className="btn primary ai-write-go" disabled={busy || writing || otherStep || !made || !(opts.names || opts.descriptions || (free && opts.traits))} onClick={go}>
+          <Sparkle />
+          <span>{writing ? 'Writing…' : 'Write metadata with AI'}</span>
+        </button>
+        <button type="button" className="btn ghost" disabled={busy || !made} onClick={showRarity}>
+          {rarity ? 'Refresh trait rarity' : 'See trait rarity'}
+        </button>
+      </div>
+      {writing && (
+        <div className="stack tight">
+          <div className="ai-progress">
+            <span style={{ width: `${project.progressTotal ? Math.round((project.progress / project.progressTotal) * 100) : 5}%` }} />
+          </div>
+          <p className="note small">
+            Writing metadata… {project.progress.toLocaleString('en-US')} / {project.progressTotal.toLocaleString('en-US')}
+          </p>
+        </div>
+      )}
+      {!made && <p className="note small">Make some NFTs first.</p>}
+      {rarity && <Rarity data={rarity} />}
     </div>
   );
 }
@@ -487,6 +851,11 @@ export default function AiProject({ id }) {
   const [confirm, confirmUi] = useConfirm();
   const upload = useAiUpload();
   const [upBusy, setUpBusy] = useState(null);
+  const writer = useWriter();
+  const { loadInfo: loadWriterInfo } = writer;
+  // Bumped when the AI replaces the trait lists, so their text boxes start again.
+  const [gen, setGen] = useState(0);
+  const bump = useCallback(() => setGen((g) => g + 1), []);
 
   const take = useCallback((p, { keepConfig = false } = {}) => {
     setProject(p);
@@ -521,10 +890,11 @@ export default function AiProject({ id }) {
       }
     });
     loadStudio();
+    loadWriterInfo();
     api('/api/ai/styles')
       .then((r) => setStyles(r.styles.filter((s) => s.status === 'READY')))
       .catch(() => undefined);
-  }, [me.authenticated, me.wallet, load, loadStudio, api]);
+  }, [me.authenticated, me.wallet, load, loadStudio, loadWriterInfo, api]);
 
   const working = Boolean(project && (project.status === 'RENDERING' || Object.keys(project.pending ?? {}).length));
   usePoll(() => load({ keepConfig: dirty }), 3000, working);
@@ -618,6 +988,24 @@ export default function AiProject({ id }) {
     }
   }
 
+  /** The AI's name, symbol and description (from a writer result) into the form. */
+  function details({ name: n, description: d, symbol: sym }) {
+    if (n) setName(n.slice(0, 32));
+    if (d) setDescription(d.slice(0, 1000));
+    if (sym) setConfigRaw((c) => ({ ...c, symbol: sym }));
+    setDirty(true);
+  }
+
+  async function writeDetails() {
+    if (dirty && !(await save())) return;
+    const r = await writer.write('collection', { projectId: id, name, description }, {
+      title: 'Write the name, symbol and description',
+      text: 'The AI looks at your collection (and its NFTs, if any are made) and writes its public details. You can edit them after.',
+      placeholder: 'playful, a bit mysterious, for candy lovers',
+    });
+    if (r) details(r);
+  }
+
   async function remove() {
     if (!(await confirm({ title: 'Delete this collection?', text: 'Its NFTs, art and zip are deleted. Credits already used are not returned.', ok: 'Delete', danger: true }))) return;
     try {
@@ -641,7 +1029,12 @@ export default function AiProject({ id }) {
 
   const hide = ['prompt', 'num_images', ...(project.mode === 'traits' ? ['background', 'transparent_background'] : [])];
   const rendering = project.status === 'RENDERING';
-  const stackNo = project.mode === 'freeform' ? 2 : 3;
+  const remix = project.mode === 'remix';
+  const metaRunning = rendering && project.message === META_MSG;
+  // Step numbers: (your images), model, layers / prompt, NFTs, metadata, art, launch.
+  const first = remix ? 2 : 1;
+  const stackNo = project.mode === 'freeform' ? 2 : first + 2;
+  const originals = remix && config?.includeOriginals ? (project.refs ?? []).length : 0;
 
   return (
     <div className="stack ai-page">
@@ -655,9 +1048,12 @@ export default function AiProject({ id }) {
       <div className="card stack">
         <div className="row between wrap gap-s">
           <span className="pill-s">{MODE_TITLE[project.mode]}</span>
-          <button type="button" className="link-btn small" onClick={remove}>
-            Delete collection
-          </button>
+          <span className="row wrap gap-s">
+            <WriteButton onClick={writeDetails}>Write details with AI</WriteButton>
+            <button type="button" className="link-btn small" onClick={remove}>
+              Delete collection
+            </button>
+          </span>
         </div>
         <label className="field">
           <span className="label">Collection name</span>
@@ -670,10 +1066,22 @@ export default function AiProject({ id }) {
               setDirty(true);
             }}
           />
-          <span className="note small">Each NFT is named “{(name || 'Name').slice(0, 24)} #1”, “#2”…</span>
+          <span className="note small">Each NFT is named “{(name || 'Name').slice(0, 24)} #1”, “#2”… unless it has its own name.</span>
         </label>
+        {config && (
+          <label className="field ai-symbol">
+            <span className="label">Symbol (optional)</span>
+            <input
+              className="input mono"
+              maxLength={10}
+              value={config.symbol ?? ''}
+              onChange={(e) => setConfig({ ...config, symbol: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') })}
+              placeholder="CANDY"
+            />
+          </label>
+        )}
         <label className="field">
-          <span className="label">Description (on every NFT)</span>
+          <span className="label">Description (on every NFT without its own)</span>
           <textarea
             className="input area"
             rows={2}
@@ -687,9 +1095,10 @@ export default function AiProject({ id }) {
         </label>
       </div>
 
-      {project.mode !== 'freeform' && config && <ModelSettings project={project} models={models} styles={styles} config={config} setConfig={setConfig} hide={hide} />}
-      {project.mode === 'traits' && config && <TraitsEditor project={project} config={config} setConfig={setConfig} onRedo={(ref) => run({ only: ref }, 'Redo this trait')} />}
-      {project.mode === 'variations' && config && <VariationsEditor config={config} setConfig={setConfig} />}
+      {remix && config && <RefsEditor project={project} config={config} setConfig={setConfig} write={writer.write} onDetails={details} bump={bump} no={1} />}
+      {project.mode !== 'freeform' && config && <ModelSettings project={project} models={models} styles={styles} config={config} setConfig={setConfig} hide={hide} no={first} />}
+      {project.mode === 'traits' && config && <TraitsEditor project={project} config={config} setConfig={setConfig} onRedo={(ref) => run({ only: ref }, 'Redo this trait')} write={writer.write} no={first + 1} />}
+      {isVar(project.mode) && config && <VariationsEditor project={project} config={config} setConfig={setConfig} write={writer.write} gen={gen} bump={bump} no={first + 1} />}
 
       {/* Stays at the bottom of the screen while there are unsaved changes. */}
       {dirty && (
@@ -721,11 +1130,11 @@ export default function AiProject({ id }) {
             <p className="note small">Every NFT gets a different mix of traits, picked by weight.</p>
           </>
         )}
-        {project.mode === 'variations' && (
+        {isVar(project.mode) && (
           <>
             <div className="ai-size-row">
               <label className="field">
-                <span className="label">How many NFTs</span>
+                <span className="label">{remix ? 'How many new NFTs' : 'How many NFTs'}</span>
                 <input className="input" inputMode="numeric" value={size} onChange={(e) => setSize(e.target.value.replace(/\D/g, ''))} placeholder="100" />
               </label>
               <button
@@ -741,6 +1150,7 @@ export default function AiProject({ id }) {
                 {items.length ? 'Make a new list' : 'Make the list (free)'}
               </button>
             </div>
+            {originals > 0 && <p className="note small">Your {originals} own image{originals === 1 ? '' : 's'} go first in the collection, before the new ones, when you make the list.</p>}
             {items.length > 0 && (
               <button type="button" className="btn primary" disabled={busy || !toMake} onClick={() => run({}, 'Make the NFTs')}>
                 {toMake ? `Make ${toMake.toLocaleString('en-US')} NFT${toMake === 1 ? '' : 's'}` : 'All made or on their way'}
@@ -759,7 +1169,7 @@ export default function AiProject({ id }) {
             </label>
           </div>
         )}
-        {rendering && (
+        {rendering && !metaRunning && (
           <div className="stack tight">
             <div className="ai-progress">
               <span style={{ width: `${project.progressTotal ? Math.round((project.progress / project.progressTotal) * 100) : 5}%` }} />
@@ -773,11 +1183,11 @@ export default function AiProject({ id }) {
         {items.length > 0 && (
           <>
             <p className="note small">
-              {made.toLocaleString('en-US')} of {total.toLocaleString('en-US')} made. Tap one to edit its traits{project.mode === 'variations' ? ', re-roll it' : ''} or use it as the cover.
+              {made.toLocaleString('en-US')} of {total.toLocaleString('en-US')} made. Tap one to edit its name, description and traits{isVar(project.mode) ? ', re-roll it' : ''} or use it as the cover.
             </p>
             <div className="ai-grid small">
               {items.slice(0, 600).map((it) => (
-                <Tile key={it.idx} url={it.url} pending={it.pending || (rendering && !it.url)} error={it.error} caption={it.name} onClick={() => setItem(it)} />
+                <Tile key={it.idx} url={it.url} pending={it.pending || (rendering && !metaRunning && !it.url)} error={it.error} caption={it.name} onClick={() => setItem(it)} />
               ))}
             </div>
             {total > items.length && <p className="note small">Showing the first {items.length}. All {total.toLocaleString('en-US')} go in the zip.</p>}
@@ -785,15 +1195,17 @@ export default function AiProject({ id }) {
         )}
       </div>
 
+      <MetaPanel project={project} no={stackNo + 1} act={act} charge={charge} busy={busy} made={made > 0} />
+
       <div className="card stack">
-        <h2 className="section-title">{stackNo + 1}. Collection art</h2>
-        <ArtPanel project={project} kind="cover" title="Cover" hint="The collection image. Tap an NFT above and choose “Use as cover”, generate one, or upload." models={models} act={(b) => act(b).catch(() => undefined)} run={runArt} />
-        <ArtPanel project={project} kind="banner" title="Banner" hint="Optional: the wide image at the top of your collection page." models={models} act={(b) => act(b).catch(() => undefined)} run={runArt} />
-        <ArtPanel project={project} kind="hidden" title="Hidden image" hint="Optional: what buyers see before the reveal, for a hidden mint." models={models} act={(b) => act(b).catch(() => undefined)} run={runArt} />
+        <h2 className="section-title">{stackNo + 2}. Collection art</h2>
+        <ArtPanel project={project} kind="cover" title="Cover" hint="The collection image. Tap an NFT above and choose “Use as cover”, generate one, or upload." models={models} act={(b) => act(b).catch(() => undefined)} run={runArt} write={writer.write} />
+        <ArtPanel project={project} kind="banner" title="Banner" hint="Optional: the wide image at the top of your collection page." models={models} act={(b) => act(b).catch(() => undefined)} run={runArt} write={writer.write} />
+        <ArtPanel project={project} kind="hidden" title="Hidden image" hint="Optional: what buyers see before the reveal, for a hidden mint." models={models} act={(b) => act(b).catch(() => undefined)} run={runArt} write={writer.write} />
       </div>
 
       <div className="card stack ai-launch">
-        <h2 className="section-title">{stackNo + 2}. Launch</h2>
+        <h2 className="section-title">{stackNo + 3}. Launch</h2>
         {project.zip ? (
           <>
             <p className="note">Your collection is packed and ready. Launch it on Candybook now, or download the zip.</p>
@@ -809,7 +1221,7 @@ export default function AiProject({ id }) {
           </>
         ) : (
           <>
-            <p className="note">Pack every NFT, its metadata and the art into one zip, the same format as a normal upload.</p>
+            <p className="note">Pack every NFT, its metadata (a JSON file each, plus one spreadsheet of them all) and the art into one zip, the same format as a normal upload.</p>
             <button type="button" className="btn primary" disabled={busy || rendering || !items.length || !made || !project.cover} onClick={() => act({ action: 'zip' }).catch(() => undefined)}>
               {rendering && project.message === 'Packing the zip' ? 'Packing…' : 'Pack the collection'}
             </button>
@@ -825,6 +1237,8 @@ export default function AiProject({ id }) {
           onClose={() => setItem(null)}
           onChanged={(p) => take(p, { keepConfig: dirty })}
           run={run}
+          write={writer.write}
+          writerMax={writer.info?.max}
         />
       )}
       {picking && (
@@ -838,6 +1252,7 @@ export default function AiProject({ id }) {
       )}
       {chargeUi}
       {confirmUi}
+      {writer.ui}
     </div>
   );
 }

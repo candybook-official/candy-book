@@ -128,6 +128,18 @@ export default function AiAdmin() {
             <span className="label">Style trainer (empty: the first trainer switched on)</span>
             <input className="input mono" value={form.trainerModel} onChange={(e) => setForm({ ...form, trainerModel: e.target.value.trim() })} placeholder="e.g. fal-ai/flux-lora-fast-training" />
           </label>
+          <div className="raffle-grid">
+            <label className="field">
+              <span className="label">AI writer model (fills in names, descriptions, prompts and NFT metadata)</span>
+              <input className="input mono" value={form.writerModel ?? ''} onChange={(e) => setForm({ ...form, writerModel: e.target.value.trim() })} placeholder="google/gemini-2.5-flash" />
+              <span className="note small">Any text model id the provider routes, e.g. google/gemini-2.5-flash. It must read images too (for NFT metadata).</span>
+            </label>
+            <label className="field">
+              <span className="label">Most one writer use can cost a user (USD)</span>
+              <input className="input" inputMode="decimal" value={form.writerMaxUsd ?? ''} onChange={(e) => setForm({ ...form, writerMaxUsd: e.target.value.replace(/[^0-9.]/g, '') })} />
+              <span className="note small">Held when it starts; whatever isn&apos;t used (provider cost × multiplier) is given back.</span>
+            </label>
+          </div>
           <button type="button" className="btn primary" disabled={busy} onClick={() => send({ action: 'settings', ...form })}>
             Save settings
           </button>

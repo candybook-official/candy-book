@@ -33,7 +33,7 @@ export const GET = route(
  *   toggle { id, enabled }        one model on / off
  *   all { enabled }               every model the current filters show: on (only priced ones) or off
  *   sort { id, sort }             higher shows first
- *   settings { multiplier?, minTopupUsd?, cutoutModel?, trainerModel? }
+ *   settings { multiplier?, minTopupUsd?, cutoutModel?, trainerModel?, writerModel?, writerMaxUsd? }
  */
 export const POST = route(
   async ({ request, user }) => {

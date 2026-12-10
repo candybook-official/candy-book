@@ -10,6 +10,7 @@ import { curvePriceCents } from '../lib/curve.mjs';
 import { MAX_PAYOUTS, MAX_PHASES, MAX_REFERRAL_PCT, validateCollection } from '../lib/collection-rules.mjs';
 import Loader from './Loader';
 import Img from './Img';
+import { WriteButton, useWriter } from './ai/shared';
 import LaunchScene from './LaunchScene';
 import CancelCollection from './CancelCollection';
 
@@ -206,6 +207,32 @@ function DetailsForm({ collection, creatorWallet, onSaved, onCancel }) {
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const writer = useWriter();
+
+  // A new collection for something made in the AI Generator (/create?ai=…): start with its details.
+  useEffect(() => {
+    if (collection) return;
+    const ai = new URLSearchParams(window.location.search).get('ai');
+    if (!ai) return;
+    api('/api/ai/projects?ready=1')
+      .then((r) => {
+        const p = r.projects.find((x) => x.id === ai);
+        if (p) setF((x) => ({ ...x, name: x.name || p.name, description: x.description || p.description || '', symbol: x.symbol || p.symbol || '' }));
+      })
+      .catch(() => undefined);
+  }, [collection, api]);
+
+  async function writeDetails() {
+    const ai = new URLSearchParams(window.location.search).get('ai');
+    const r = await writer.write('collection', { name: f.name, description: f.description, ...(ai ? { projectId: ai } : {}) }, {
+      title: 'Write the details with AI',
+      text: 'The AI writes a name (if you have none yet), a symbol and a description. It uses your AI credits.',
+      placeholder: 'pixel cats who run a candy shop',
+    });
+    if (!r) return;
+    setF((x) => ({ ...x, name: x.name.trim() ? x.name : r.name || x.name, symbol: r.symbol || x.symbol, description: r.description || x.description }));
+    setTouched((t) => ({ ...t, name: true, symbol: true, description: true }));
+  }
 
   const existing = useMemo(() => new Set(Object.keys(collection?.allowlists ?? {}).map(Number)), [collection]);
   const { errors } = useMemo(() => validateCollection(toBody(f), { existingAllowlists: existing }), [f, existing]);
@@ -293,7 +320,10 @@ function DetailsForm({ collection, creatorWallet, onSaved, onCancel }) {
   return (
     <form className="stack" onSubmit={save} noValidate>
       <div className="card stack">
-        <h2 className="section-title">Collection</h2>
+        <div className="row between wrap gap-s">
+          <h2 className="section-title">Collection</h2>
+          <WriteButton onClick={writeDetails}>Write with AI</WriteButton>
+        </div>
         <div className="grid2">
           <Field label="Name" hint="Up to 32 characters" error={err('name')}>
             <input className={`input${bad('name')}`} value={f.name} onChange={set('name')} onBlur={() => touch('name')} />
@@ -642,6 +672,7 @@ function DetailsForm({ collection, creatorWallet, onSaved, onCancel }) {
           {busy ? 'Saving…' : collection ? 'Save' : 'Continue'}
         </button>
       </div>
+      {writer.ui}
     </form>
   );
 }
