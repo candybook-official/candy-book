@@ -12,6 +12,8 @@ const MENU = [
   { href: '/watchlist', label: 'Watchlist', signedIn: true }, // signed-in only
   { href: '/ai', label: 'AI Generator' },
   { href: '/raffles', label: 'Raffles' },
+  { href: '/leaderboard', label: 'Leaderboard' },
+  { href: '/burn', label: 'Burn tracker' },
   { href: '/create', label: 'Create' },
   { href: '/dashboard', label: 'Dashboard', creators: true }, // creators only (see FooterMenu)
   { href: process.env.NEXT_PUBLIC_DOCS_URL || '/docs', label: 'Docs' },
@@ -92,7 +94,7 @@ export default function SiteFooter({ base = '' }) {
         </div>
         <nav className="footer-col footer-menu" aria-label="Footer menu">
           <span className="footer-head">Menu</span>
-          {/* desktop: columns of five; phones: two columns */}
+          {/* desktop: columns of six; phones: two columns */}
           <FooterMenu links={menu} base={base} />
         </nav>
         <nav className="footer-col" aria-label="Legal">

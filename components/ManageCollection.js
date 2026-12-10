@@ -12,6 +12,7 @@ import LinksEditor from './LinksEditor';
 import { validateDetails } from '../lib/collection-rules.mjs';
 import Loader from './Loader';
 import Img from './Img';
+import { AllowlistSnapshot, Announcements, CreatorAnalytics } from './CreatorTools';
 
 // Creator tools for one launched collection: edit cover + banner, verify, reveal, airdrop, holder snapshot, share + embed, end mint.
 
@@ -555,10 +556,12 @@ export default function ManageCollection({ id }) {
           </span>
         </div>
         {error && <p className="error">{error}</p>}
+        {c.collectionAddress && <CreatorAnalytics c={c} />}
         <div className="tools-grid">
           <PageDetails key={c.id} c={c} onChanged={setC} />
           <Verify c={c} onChanged={setC} />
           <Snapshot c={c} />
+          <Announcements c={c} />
         </div>
       </div>
     );
@@ -607,6 +610,8 @@ export default function ManageCollection({ id }) {
       </div>
       {error && <p className="error">{error}</p>}
 
+      {c.collectionAddress && <CreatorAnalytics c={c} />}
+
       <div className="tools-grid">
         {c.hiddenMint && (
           <div className="card stack">
@@ -632,6 +637,8 @@ export default function ManageCollection({ id }) {
         <PageDetails key={c.id} c={c} onChanged={setC} />
         <Airdrop c={c} wallet={me.wallet} onDone={load} />
         <Snapshot c={c} />
+        <Announcements c={c} />
+        {c.status === 'LIVE' && <AllowlistSnapshot c={c} onDone={load} />}
         <Share c={c} />
 
         {c.status === 'LIVE' && (

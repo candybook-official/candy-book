@@ -13,6 +13,7 @@ import Img from './Img';
 import { LoadError } from './ErrorScreen';
 import WatchStar from './WatchStar';
 import { AlertButton, RemindButton, ReportButton } from './Growth';
+import { CollectionUpdates } from './CreatorTools';
 
 // Public collection page: details, mint phases (with your eligibility), referral link, your NFTs, marketplace, analytics.
 
@@ -1193,6 +1194,7 @@ function ExternalCollection({ c, version, onTraded }) {
       <p className="note small">
         Not launched on Candybook: check the collection address before you buy. Royalties set on each NFT are paid to its creators on every sale.
       </p>
+      <CollectionUpdates slug={c.slug} />
       <HolderListings c={c} version={version} onTraded={onTraded} />
       <YourNfts c={c} version={version} pool={null} onTraded={onTraded} />
       <CollectionMarket c={c} version={version} onTraded={onTraded} />
@@ -1321,6 +1323,7 @@ export default function CollectionView({ slug }) {
           <ShareBox c={c} />
         </div>
       </div>
+      <CollectionUpdates slug={c.slug} />
       <RecentMints c={c} version={version} />
       <h2 className="section-title big">Analytics</h2>
       <Analytics a={data.analytics} referrals={c.referralPct > 0} />

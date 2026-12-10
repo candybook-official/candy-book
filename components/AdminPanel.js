@@ -9,6 +9,7 @@ import Img from './Img';
 import VerifiedIcon from './VerifiedIcon';
 import RafflesAdmin from './admin/RafflesAdmin';
 import ReportsAdmin from './admin/ReportsAdmin';
+import PointsAdmin from './admin/PointsAdmin';
 import DiscordAdmin from './admin/DiscordAdmin';
 import AiAdmin from './admin/AiAdmin';
 
@@ -25,6 +26,7 @@ const TABS = [
   ['featured', 'Featured'],
   ['raffles', 'Raffles'],
   ['reports', 'Reports'],
+  ['points', 'Points'],
   ['discord', 'Discord bot'],
   ['ai', 'AI generator'],
   ['launches', 'Launches'],
@@ -1646,6 +1648,7 @@ export default function AdminPanel() {
       {tab === 'featured' && <FeaturedAdmin />}
       {tab === 'raffles' && <RafflesAdmin />}
       {tab === 'reports' && <ReportsAdmin />}
+      {tab === 'points' && <PointsAdmin />}
       {tab === 'discord' && <DiscordAdmin />}
       {tab === 'ai' && <AiAdmin />}
       {tab === 'launches' && <Launches />}

@@ -1975,10 +1975,10 @@ a.thumb {
   }
 }
 
-/* Footer menu: columns of five on wide screens */
+/* Footer menu: columns of six on wide screens */
 .footer-links {
   display: grid;
-  grid-template-rows: repeat(5, auto);
+  grid-template-rows: repeat(6, auto);
   grid-auto-flow: column;
   grid-auto-columns: max-content;
   column-gap: 36px;
@@ -9950,4 +9950,244 @@ a.watch-star {
   background: #3A2140;
   color: #FFF6EE;
   border-color: #3A2140;
+}
+
+/* ── Creator analytics, updates, burn tracker, leaderboard ── */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr));
+  gap: 10px;
+}
+
+.stat-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 2px solid var(--border);
+  background: var(--bg);
+}
+
+.stat-grid strong {
+  font-family: Fredoka, system-ui, sans-serif;
+  font-size: 22px;
+  overflow-wrap: anywhere;
+}
+
+.burn-stats .burn-hero {
+  border: 3px solid var(--outline);
+  background: linear-gradient(135deg, #FFD3B5, #FFB3C7);
+  color: #3A2140;
+  box-shadow: 0 4px 0 var(--outline);
+}
+
+.burn-stats .burn-hero .note {
+  color: #3A2140;
+  opacity: 0.8;
+}
+
+.burn-stats .burn-hero strong {
+  font-size: 30px;
+}
+
+.mini-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 90px;
+  padding: 6px 0 0;
+  border-bottom: 2px solid var(--border);
+}
+
+.mini-bars.tall {
+  height: 160px;
+}
+
+.mini-bars > span {
+  flex: 1;
+  min-width: 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--accent);
+  opacity: 0.85;
+}
+
+.mini-bars > span:hover {
+  opacity: 1;
+}
+
+.hbar {
+  display: grid;
+  grid-template-columns: minmax(70px, 34%) 1fr auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.hbar-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hbar-track {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.hbar-track > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #B9A6FF;
+}
+
+.hbar-n {
+  font-weight: 600;
+  min-width: 2ch;
+  text-align: right;
+}
+
+.top-holders {
+  margin: 0;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+}
+
+.top-holders li a {
+  color: var(--text);
+}
+
+.top-holders li .note {
+  margin-left: 6px;
+}
+
+.creator-stats {
+  margin-bottom: 18px;
+}
+
+.creator-split {
+  align-items: start;
+}
+
+.updates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+}
+
+.update-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px 16px;
+  border-radius: 20px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.update-card .note {
+  margin: 0;
+}
+
+.lb-table {
+  padding: 6px 10px;
+}
+
+.lb-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto minmax(0, 120px);
+  align-items: center;
+  gap: 10px;
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.lb-row:last-child {
+  border-bottom: 0;
+}
+
+.lb-row.me {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border-radius: 12px;
+}
+
+.lb-head {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.lb-place {
+  font-family: Fredoka, system-ui, sans-serif;
+  font-weight: 700;
+  text-align: center;
+}
+
+.lb-extra {
+  text-align: right;
+}
+
+.lb-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.lb-who span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lb-who img,
+.lb-dot {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: linear-gradient(135deg, #C9B8FF, #9EEBD3);
+  object-fit: cover;
+}
+
+.points-rules {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.points-me {
+  margin: 0;
+}
+
+.live-pill {
+  background: #7FE3C4;
+  color: #3A2140;
+}
+
+@media (max-width: 520px) {
+  .lb-row {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+  }
+  .lb-extra {
+    display: none;
+  }
+}
+
+/* A button only as wide as its label, even inside a stretching column. */
+.btn.fit {
+  align-self: flex-start;
 }
