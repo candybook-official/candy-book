@@ -8,7 +8,7 @@ import { pageInfo, pageParams } from '../../../../../lib/paging.mjs';
 export const dynamic = 'force-dynamic';
 
 /**
- * GET ?page=&limit=&sort=new|old|rarity&trait=Type:Value (repeatable) : the pool's prices, one page of
+ * GET ?page=&limit=&sort=new|old|rarity&trait=Type:Value (repeatable)&q=<name search> : the pool's prices, one page of
  * the NFTs it is selling (filtered and sorted as asked), and their trait values (for filters and sweeping).
  */
 export const GET = route(
@@ -21,7 +21,7 @@ export const GET = route(
     const traits = ranked ? parseTraitFilter(sp.getAll('trait')) : {};
     const [state, { items, total, all }, facets] = await Promise.all([
       poolState(c),
-      poolItems(c.id, page, limit, { sort: sp.get('sort') || 'new', traits }),
+      poolItems(c.id, page, limit, { sort: sp.get('sort') || 'new', traits, q: sp.get('q') }),
       ranked ? poolTraits(c.id).catch(() => []) : [],
     ]);
     return { pool: state, items, all, traits: facets, rarity: Boolean(ranked), ...pageInfo(total, page, limit) };

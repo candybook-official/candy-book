@@ -10,5 +10,5 @@ export const POST = route(
     if (typeof b.id !== 'string' || typeof b.signed !== 'string') throw new PoolError('Bad request');
     return submitTrade(user, b.id.slice(0, 36), b.signed, { card: true });
   },
-  { scope: 'pool-submit', max: 20 }
+  { scope: 'pool-submit', max: 200 }
 );

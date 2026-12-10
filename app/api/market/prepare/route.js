@@ -1,5 +1,5 @@
 import { route } from '../../../../lib/api';
-import { MarketError, cleanTraits, prepareAccept, prepareBulkList, prepareBuy, prepareCancelOffer, prepareDelist, prepareList, prepareOffer, prepareSweep } from '../../../../lib/market';
+import { MarketError, cleanTraits, prepareAccept, prepareBulkList, prepareBuy, prepareCancelOffer, prepareDelist, prepareList, prepareOffer, prepareSweep, prepareBuySet } from '../../../../lib/market';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,7 +9,8 @@ const id = (v) => (typeof v === 'string' ? v.slice(0, 64) : '');
  * Body: { action, ... } for the signed-in wallet to sign:
  *   list { asset, usd } · delist { listingId } · buy { listingId }
  *   offer { asset | collectionId, usd, days (1|7|30), quantity } · cancel_offer { offerId } · accept { offerId, asset? }
- *   sweep { collectionId, count, maxUsd?, sort? (price|rarity|new), traits? { type: [values] } } · bulk_list { items: [{ asset, usd }] }  (these two return { batch: [...] })
+ *   sweep { collectionId, count, maxUsd?, sort? (price|rarity|new), traits? { type: [values] } } · buy_set { listingIds } (the cart)
+ *   bulk_list { items: [{ asset, usd }] }  (these three return { batch: [...] }, up to 10 at a time)
  */
 export const POST = route(
   async ({ request, user }) => {
@@ -25,6 +26,8 @@ export const POST = route(
         return prepareOffer(user, { asset: b.asset ? id(b.asset) : null, collectionId: id(b.collectionId), usd: b.usd, days: b.days, quantity: b.quantity });
       case 'sweep':
         return prepareSweep(user, { collectionId: id(b.collectionId), count: b.count, maxUsd: b.maxUsd, sort: String(b.sort ?? 'price'), traits: cleanTraits(b.traits) });
+      case 'buy_set':
+        return prepareBuySet(user, { listingIds: b.listingIds });
       case 'bulk_list':
         return prepareBulkList(user, { items: b.items });
       case 'cancel_offer':
@@ -35,5 +38,5 @@ export const POST = route(
         throw new MarketError('Bad request');
     }
   },
-  { scope: 'market', max: 30 }
+  { scope: 'market', max: 60 }
 );

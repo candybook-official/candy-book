@@ -10,6 +10,8 @@ import { celebrate } from './celebrate';
 // The Candybook marketplace: listings, offers and sales, on collection pages, NFT pages and the wallet.
 
 const MARKET = { prepareUrl: '/api/market/prepare', submitUrl: '/api/market/submit' };
+const POOL = { prepareUrl: '/api/pool/prepare', submitUrl: '/api/pool/submit' };
+const MINT = { prepareUrl: '/api/mint/prepare', submitUrl: '/api/mint/submit' };
 
 function PriceField({ value, onChange, label, note }) {
   return (
@@ -143,50 +145,137 @@ export function MarketModal({ job, onClose }) {
   );
 }
 
+const CHUNK = 10; // transactions prepared at once; bigger runs are prepared in batches as they go
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** The job as one or more parts: [{ prepareUrl, submitUrl, count (null: one prepare), body(n, done) }]. */
+const jobParts = (job) =>
+  job.parts ?? [{ prepareUrl: job.prepareUrl ?? MARKET.prepareUrl, submitUrl: job.submitUrl ?? MARKET.submitUrl, count: null, body: () => job.body }];
+
 /**
- * Several marketplace transactions in one go (sweep, bulk list): prepares them all, then you approve
- * them one after another in your wallet and each is sent as soon as it's signed.
+ * Several transactions in one go (sweeps, mints, buy floor, the cart, bulk list). Any number: they're
+ * prepared in batches of 10 just before you approve them (so none go stale), and each is sent as soon
+ * as you approve it in your wallet. A job can have several parts (buy floor: listings, then the pool,
+ * then the mint).
  */
 export function BatchModal({ job, onClose }) {
   const me = useMe();
   const api = useApi();
   const sign = useSigner(me.wallet);
-  const [prep, setPrep] = useState(null);
+  const parts = useRef(jobParts(job)).current;
+  const total = parts.every((p) => p.count != null) ? parts.reduce((n, p) => n + p.count, 0) : null;
+  const [first, setFirst] = useState(null);
+  const [items, setItems] = useState([]); // [{ id, summary, submitUrl }]
   const [topUp, setTopUp] = useState(null);
+  const [lateTopUp, setLateTopUp] = useState(null);
   const [error, setError] = useState('');
+  const [notes, setNotes] = useState([]);
   const [state, setState] = useState({}); // id -> 'signing' | 'sending' | 'done' | 'skipped' | error text
   const [running, setRunning] = useState(false);
+  const [waiting, setWaiting] = useState(false);
   const [finished, setFinished] = useState(false);
   const started = useRef(false);
+  const listRef = useRef(null);
+
+  // Busy moments (rate limits): wait and try again a few times.
+  const call = useCallback(
+    async (url, body) => {
+      for (let tries = 0; ; tries++) {
+        try {
+          return await api(url, { method: 'POST', body });
+        } catch (e) {
+          if (tries >= 4 || !/too many/i.test(e.message || '')) throw e;
+          setWaiting(true);
+          await sleep(15_000);
+          setWaiting(false);
+        }
+      }
+    },
+    [api]
+  );
+  const prepareChunk = useCallback((part, n, done) => call(part.prepareUrl, part.body(n, done)), [call]);
+
   useEffect(() => {
     if (started.current || !me.wallet) return;
     started.current = true;
-    api(job.prepareUrl ?? MARKET.prepareUrl, { method: 'POST', body: job.body })
-      .then((d) => (d.needTopUp ? setTopUp(d.needTopUp) : setPrep(d)))
+    const p = parts[0];
+    prepareChunk(p, p.count == null ? null : Math.min(CHUNK, p.count), 0)
+      .then((d) => {
+        if (d.needTopUp) return setTopUp(d.needTopUp);
+        setFirst(d);
+        setItems(d.batch.map((t) => ({ ...t, submitUrl: p.submitUrl })));
+        if (d.skipped?.length) setNotes(d.skipped);
+      })
       .catch((e) => setError(e.message));
-  }, [api, job.body, job.prepareUrl, me.wallet]);
+  }, [me.wallet, parts, prepareChunk]);
+
   const set = (id, v) => setState((s) => ({ ...s, [id]: v }));
   const okCount = Object.values(state).filter((v) => v === 'done').length;
+  useEffect(() => {
+    // Keep the one being worked on in view.
+    const el = listRef.current?.querySelector('[data-active="1"]');
+    el?.scrollIntoView({ block: 'nearest' });
+  }, [state]);
 
   async function run() {
     setRunning(true);
     const got = []; // NFTs bought or minted, for the celebration at the end
-    for (let i = 0; i < prep.batch.length; i++) {
-      const t = prep.batch[i];
-      try {
-        set(t.id, 'signing');
-        const signed = await sign(t.transaction);
-        set(t.id, 'sending');
-        const r = await api(job.submitUrl ?? MARKET.submitUrl, { method: 'POST', body: { id: t.id, signed } });
-        if (r?.nft) got.push(r.nft);
-        set(t.id, 'done');
-      } catch (e) {
-        if (e instanceof WalletCancelled) {
-          // Stopped in the wallet: leave the rest (their holds run out in a few minutes).
-          for (const rest of prep.batch.slice(i)) set(rest.id, 'skipped');
-          break;
+    let stop = false;
+    const note = (m) => setNotes((n) => (n.includes(m) ? n : [...n, m]));
+    for (let pi = 0; pi < parts.length && !stop; pi++) {
+      const part = parts[pi];
+      let done = 0; // got ready so far
+      let offset = 0; // asked for so far (a fixed list, like the cart, goes through in order)
+      for (;;) {
+        const want = part.count == null ? null : Math.min(CHUNK, part.count - (part.fixed ? offset : done));
+        if (want !== null && want <= 0) break;
+        let chunk;
+        if (pi === 0 && offset === 0) chunk = first;
+        else {
+          try {
+            chunk = await prepareChunk(part, want, offset);
+          } catch (e) {
+            note(e.message);
+            if (part.fixed) {
+              offset += want;
+              continue;
+            }
+            break;
+          }
+          if (chunk.needTopUp) {
+            setLateTopUp(chunk.needTopUp);
+            stop = true;
+            break;
+          }
+          setItems((list) => [...list, ...chunk.batch.map((t) => ({ ...t, submitUrl: part.submitUrl }))]);
+          chunk.skipped?.forEach(note);
         }
-        set(t.id, e.message || 'Failed');
+        for (let i = 0; i < chunk.batch.length; i++) {
+          const t = chunk.batch[i];
+          try {
+            set(t.id, 'signing');
+            const signed = await sign(t.transaction);
+            set(t.id, 'sending');
+            const r = await call(part.submitUrl, { id: t.id, signed });
+            if (r?.nft) got.push(r.nft);
+            set(t.id, 'done');
+          } catch (e) {
+            if (e instanceof WalletCancelled) {
+              // Stopped in the wallet: leave the rest (their holds run out in a few minutes).
+              for (const rest of chunk.batch.slice(i)) set(rest.id, 'skipped');
+              stop = true;
+              break;
+            }
+            set(t.id, e.message || 'Failed');
+          }
+        }
+        if (stop || part.count == null) break;
+        done += chunk.batch.length;
+        offset += want;
+        if (part.fixed) continue;
+        // Nothing more to get (sold out, a limit, the phase ended): go on to the next part.
+        if (!chunk.batch.length || chunk.skipped?.some((m) => /limit|sold out|ended|paused/i.test(m))) break;
       }
     }
     setRunning(false);
@@ -195,6 +284,8 @@ export function BatchModal({ job, onClose }) {
   }
 
   const label = (v) => (v === 'signing' ? 'Approve in your wallet…' : v === 'sending' ? 'Sending…' : v === 'done' ? 'Done ✓' : v === 'skipped' ? 'Skipped' : v);
+  const count = total ?? items.length;
+  const later = total != null && total > items.length && !running && !finished ? total - items.length : 0;
   return (
     <Modal title={job.title} onClose={() => !running && onClose(okCount > 0)}>
       {error ? (
@@ -206,7 +297,7 @@ export function BatchModal({ job, onClose }) {
         </div>
       ) : topUp ? (
         <div className="stack">
-          <p>You need about {usd(topUp.cents / 100)} more ${symbol} for all of these.</p>
+          <p>You need about {usd(topUp.cents / 100)} more ${symbol} for these.</p>
           <div className="row">
             <button type="button" className="btn ghost grow" onClick={() => onClose(false)}>
               Close
@@ -216,13 +307,24 @@ export function BatchModal({ job, onClose }) {
             </a>
           </div>
         </div>
-      ) : !prep ? (
+      ) : !first ? (
         <Loader small label="Getting the transactions ready" />
       ) : (
         <div className="stack">
-          <ul className="list batch-list">
-            {prep.batch.map((t, i) => (
-              <li key={t.id}>
+          {(running || finished) && total != null && (
+            <div className="stack tight">
+              <div className="bar wide">
+                <span style={{ width: `${Math.min(100, (Object.keys(state).length / Math.max(1, total)) * 100)}%` }} />
+              </div>
+              <p className="note small">
+                {okCount.toLocaleString('en-US')} done of {total.toLocaleString('en-US')}
+                {waiting ? ' · busy, waiting a moment…' : ''}
+              </p>
+            </div>
+          )}
+          <ul className="list batch-list" ref={listRef}>
+            {items.map((t, i) => (
+              <li key={t.id} data-active={['signing', 'sending'].includes(state[t.id]) ? '1' : undefined}>
                 <span className="small">
                   <strong>{i + 1}.</strong> {t.summary}
                 </span>
@@ -230,10 +332,16 @@ export function BatchModal({ job, onClose }) {
               </li>
             ))}
           </ul>
-          {prep.skipped?.length > 0 && <p className="note small">Left out: {prep.skipped.join(' · ')}</p>}
+          {later > 0 && <p className="note small">And {later.toLocaleString('en-US')} more, prepared 10 at a time as you go.</p>}
+          {notes.length > 0 && <p className="note small">Left out: {notes.join(' · ')}</p>}
+          {lateTopUp && (
+            <p className="warn">
+              You ran out of ${symbol} (about {usd(lateTopUp.cents / 100)} more is needed for the next batch). <a href="/wallet">Top up</a> and run it again for the rest.
+            </p>
+          )}
           {finished ? (
             <>
-              <p className="note">{okCount ? `${job.doneText} (${okCount} of ${prep.batch.length})` : 'Nothing went through.'}</p>
+              <p className="note">{okCount ? `${job.doneText} (${okCount} of ${count})` : 'Nothing went through.'}</p>
               <button type="button" className="btn primary" onClick={() => onClose(okCount > 0)}>
                 Done
               </button>
@@ -246,7 +354,7 @@ export function BatchModal({ job, onClose }) {
                   Cancel
                 </button>
                 <button type="button" className="btn primary grow" disabled={running} onClick={run}>
-                  {running ? 'Working…' : `${job.actionLabel} ${prep.batch.length}`}
+                  {running ? 'Working…' : `${job.actionLabel} ${count.toLocaleString('en-US')}`}
                 </button>
               </div>
             </>
@@ -374,36 +482,50 @@ export const jobs = {
   sweep: (c, o) => ({
     title: `Sweep ${c.name}`,
     batch: true,
-    body: { action: 'sweep', collectionId: c.id, count: o.count, maxUsd: o.maxUsd, sort: o.sort, traits: o.traits },
+    parts: [{ ...MARKET, count: o.count, body: (n) => ({ action: 'sweep', collectionId: c.id, count: n, maxUsd: o.maxUsd, sort: o.sort, traits: o.traits }) }],
     actionLabel: 'Buy',
     doneText: 'Swept! The NFTs are in your wallet.',
   }),
   poolSweep: (c, o) => ({
     title: `Sweep the ${c.name} pool`,
     batch: true,
-    body: { action: 'sweep', collectionId: c.id, count: o.count, sort: o.sort, traits: o.traits },
-    prepareUrl: '/api/pool/prepare',
-    submitUrl: '/api/pool/submit',
+    parts: [{ ...POOL, count: o.count, body: (n) => ({ action: 'sweep', collectionId: c.id, count: n, sort: o.sort, traits: o.traits }) }],
     actionLabel: 'Buy',
     doneText: 'Swept! The NFTs are in your wallet.',
   }),
   mintSweep: (c, o) => ({
     title: `Sweep the ${c.name} mint`,
     batch: true,
-    body: { collectionId: c.id, phase: o.phase, ref: o.ref || undefined, sweep: { count: o.count, sort: o.sort, traits: o.traits } },
-    prepareUrl: '/api/mint/prepare',
-    submitUrl: '/api/mint/submit',
+    parts: [{ ...MINT, count: o.count, body: (n) => ({ collectionId: c.id, phase: o.phase, ref: o.ref || undefined, sweep: { count: n, sort: o.sort, traits: o.traits } }) }],
     actionLabel: 'Mint',
     doneText: "Minted! They're in your wallet.",
   }),
   mintMany: (c, o) => ({
-    title: `Mint ${o.count} from ${c.name}`,
+    title: `Mint ${o.count.toLocaleString('en-US')} from ${c.name}`,
     batch: true,
-    body: { collectionId: c.id, phase: o.phase, ref: o.ref || undefined, random: { count: o.count } },
-    prepareUrl: '/api/mint/prepare',
-    submitUrl: '/api/mint/submit',
+    parts: [{ ...MINT, count: o.count, body: (n) => ({ collectionId: c.id, phase: o.phase, ref: o.ref || undefined, random: { count: n } }) }],
     actionLabel: 'Mint',
     doneText: "Minted! They're in your wallet.",
+  }),
+  /** The cart: the listings you picked. */
+  buySet: (listings) => ({
+    title: `Buy ${listings.length} NFT${listings.length === 1 ? '' : 's'}`,
+    batch: true,
+    parts: [{ ...MARKET, count: listings.length, fixed: true, body: (n, from) => ({ action: 'buy_set', listingIds: listings.slice(from, from + n).map((l) => l.id) }) }],
+    actionLabel: 'Buy',
+    doneText: "Bought! They're in your wallet.",
+  }),
+  /** Buy floor: the cheapest `plan.count`, from holder listings, then the pool, then the mint. */
+  floor: (c, plan, ref) => ({
+    title: `Buy ${plan.count.toLocaleString('en-US')} at the floor`,
+    batch: true,
+    parts: [
+      plan.listings > 0 && { ...MARKET, count: plan.listings, body: (n) => ({ action: 'sweep', collectionId: c.id, count: n, sort: 'price' }) },
+      plan.pool > 0 && { ...POOL, count: plan.pool, body: (n) => ({ action: 'sweep', collectionId: c.id, count: n, sort: 'old' }) },
+      plan.mint > 0 && { ...MINT, count: plan.mint, body: (n) => ({ collectionId: c.id, phase: plan.phase, ref: ref || undefined, random: { count: n } }) },
+    ].filter(Boolean),
+    actionLabel: 'Buy',
+    doneText: "Bought! They're in your wallet.",
   }),
   bulkList: (items) => ({ title: `List ${items.length} NFTs`, batch: true, body: { action: 'bulk_list', items }, actionLabel: 'List', doneText: "Listed! They're on the marketplace now." }),
   accept: (o, asset) => ({ title: 'Accept this offer', body: { action: 'accept', offerId: o.id, asset }, actionLabel: 'Accept', doneText: 'Sold! The payment is in your wallet.' }),
@@ -445,7 +567,7 @@ export function endsIn(at) {
   return `ends in ${Math.round(h / 24)}d`;
 }
 
-function when(at) {
+export function when(at) {
   const d = new Date(at);
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
@@ -644,8 +766,8 @@ export function ActiveFilters({ picked, onChange }) {
 }
 
 /**
- * The sweep dialog: buy up to 10 at once from the holders' listings (source 'listings') or from the
- * pool ('pool'), or mint up to 10 where buyers pick ('mint'). Pick traits first, then the order and
+ * The sweep dialog: buy several at once from the holders' listings (source 'listings') or from the
+ * pool ('pool'), or mint several where buyers pick ('mint'), as many as match. Pick traits first, then the order and
  * how many; it shows what would be bought and the total before anything is signed. `traits` is [{ trait, values: [{ value, listed | count }] }].
  */
 export function SweepModal({ c, source, traits, initial, phase, refCode, onClose, onStart }) {
@@ -676,6 +798,11 @@ export function SweepModal({ c, source, traits, initial, phase, refCode, onClose
   }, [api, c.id, source, key]);
   const toggle = (t, v) => setPicked((p) => toggleTrait(p, t, v));
   const chosen = Object.values(picked).reduce((n, v) => n + v.length, 0);
+  // As many as match right now (the count can't go past that).
+  const max = preview ? Math.max(1, Math.min(10_000, preview.matches)) : null;
+  useEffect(() => {
+    if (max != null && count > max) setCount(max);
+  }, [max, count]);
   const orders = mint
     ? [
         ['random', 'Random'],
@@ -751,10 +878,15 @@ export function SweepModal({ c, source, traits, initial, phase, refCode, onClose
               <button type="button" className="btn ghost small-btn" disabled={count <= 1} onClick={() => setCount((n) => Math.max(1, n - 1))} aria-label="Fewer">
                 −
               </button>
-              <input className="input sweep-n" inputMode="numeric" value={count} onChange={(e) => setCount(Math.min(10, Math.max(1, Number(e.target.value.replace(/[^0-9]/g, '')) || 1)))} aria-label="How many" />
-              <button type="button" className="btn ghost small-btn" disabled={count >= 10} onClick={() => setCount((n) => Math.min(10, n + 1))} aria-label="More">
+              <input className="input sweep-n" inputMode="numeric" value={count} onChange={(e) => setCount(Math.min(max ?? 10_000, Math.max(1, Number(e.target.value.replace(/[^0-9]/g, '').slice(0, 5)) || 1)))} aria-label="How many" />
+              <button type="button" className="btn ghost small-btn" disabled={max != null && count >= max} onClick={() => setCount((n) => Math.min(max ?? 10_000, n + 1))} aria-label="More">
                 +
               </button>
+              {max != null && max > 1 && count < max && (
+                <button type="button" className="link-btn small" onClick={() => setCount(max)}>
+                  Max ({max.toLocaleString('en-US')})
+                </button>
+              )}
             </div>
           </label>
           {!noCap && (
@@ -788,12 +920,133 @@ export function SweepModal({ c, source, traits, initial, phase, refCode, onClose
             type="button"
             className="btn primary grow"
             disabled={!preview?.count}
-            onClick={() => onStart(mint ? jobs.mintSweep(c, { ...opts, phase: preview?.phase ?? phase, ref: refCode }) : pool ? jobs.poolSweep(c, opts) : jobs.sweep(c, opts))}
+            onClick={() => {
+              const o = { ...opts, count: preview.count };
+              onStart(mint ? jobs.mintSweep(c, { ...o, phase: preview?.phase ?? phase, ref: refCode }) : pool ? jobs.poolSweep(c, o) : jobs.sweep(c, o));
+            }}
           >
             {preview?.count ? `${mint ? 'Mint' : 'Sweep'} ${preview.count}` : 'Sweep'}
           </button>
         </div>
-        <p className="note small">Your wallet asks you to approve each {mint ? 'mint' : 'buy'} in turn.</p>
+        <p className="note small">Your wallet asks you to approve each {mint ? 'mint' : 'buy'} in turn{count > 10 ? "; they're prepared 10 at a time" : ''}.</p>
+      </div>
+    </Modal>
+  );
+}
+
+/** A small search box for a list of NFTs: searches as you type (by name or number). */
+export function MiniSearch({ value, onChange, placeholder = 'Search name or #', label = 'Search' }) {
+  const [text, setText] = useState(value ?? '');
+  useEffect(() => setText(value ?? ''), [value]);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (text.trim() !== (value ?? '')) onChange(text.trim());
+    }, 300);
+    return () => clearTimeout(t);
+  }, [text, value, onChange]);
+  return (
+    <label className="mini-search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.5-3.5" />
+      </svg>
+      <input type="search" value={text} maxLength={64} onChange={(e) => setText(e.target.value)} placeholder={placeholder} aria-label={label} />
+      {text && (
+        <button type="button" className="mini-search-x" onClick={() => setText('')} aria-label="Clear search">
+          ✕
+        </button>
+      )}
+    </label>
+  );
+}
+
+/**
+ * Buy floor: the cheapest `count` NFTs of the collection right now, wherever they are (holder listings,
+ * the pool, or a random one from the mint), shown before anything is signed.
+ */
+export function FloorModal({ c, refCode, onClose, onStart }) {
+  const me = useMe();
+  const api = useApi();
+  const [count, setCount] = useState(1);
+  const [plan, setPlan] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let live = true;
+    const t = setTimeout(() => {
+      api(`/api/c/${encodeURIComponent(c.slug)}/floor?count=${count}`)
+        .then((d) => live && (setPlan(d), setError('')))
+        .catch((e) => live && setError(e.message));
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [api, c.slug, count]);
+  const max = plan ? Math.max(1, plan.available) : null;
+  useEffect(() => {
+    if (max != null && count > max) setCount(max);
+  }, [max, count]);
+  const parts = plan
+    ? [
+        plan.listings && `${plan.listings.toLocaleString('en-US')} from holder listings`,
+        plan.pool && `${plan.pool.toLocaleString('en-US')} from the pool`,
+        plan.mint && `${plan.mint.toLocaleString('en-US')} minted (random)`,
+      ].filter(Boolean)
+    : [];
+  return (
+    <Modal title="Buy floor" onClose={onClose}>
+      <div className="stack sweep-dialog">
+        <p className="note small">Buys the cheapest ones in {c.name} right now, wherever they are: holders&apos; listings, the pool or the mint.</p>
+        <label className="stack tight">
+          <span className="label">How many</span>
+          <div className="row gap-xs">
+            <button type="button" className="btn ghost small-btn" disabled={count <= 1} onClick={() => setCount((n) => Math.max(1, n - 1))} aria-label="Fewer">
+              −
+            </button>
+            <input className="input sweep-n" inputMode="numeric" value={count} onChange={(e) => setCount(Math.min(max ?? 10_000, Math.max(1, Number(e.target.value.replace(/[^0-9]/g, '').slice(0, 5)) || 1)))} aria-label="How many" />
+            <button type="button" className="btn ghost small-btn" disabled={max != null && count >= max} onClick={() => setCount((n) => Math.min(max ?? 10_000, n + 1))} aria-label="More">
+              +
+            </button>
+            {max != null && max > 1 && count < max && (
+              <button type="button" className="link-btn small" onClick={() => setCount(max)}>
+                Max ({max.toLocaleString('en-US')})
+              </button>
+            )}
+          </div>
+        </label>
+        {error ? (
+          <p className="error">{error}</p>
+        ) : !plan ? (
+          <p className="note small">Finding the floor…</p>
+        ) : plan.count ? (
+          <div className="floor-plan">
+            <div className="row between wrap gap-s">
+              <span className="note small">{parts.join(' · ')}</span>
+              <span className="note small">{plan.fromUsd === plan.toUsd ? `${usd(plan.fromUsd)} each` : `${usd(plan.fromUsd)} to ${usd(plan.toUsd)} each`}</span>
+            </div>
+            <div className="row between">
+              <strong>Total</strong>
+              <strong>{usd(plan.totalUsd)} + fee</strong>
+            </div>
+          </div>
+        ) : (
+          <p className="note">Nothing is for sale or mintable right now.</p>
+        )}
+        <div className="row">
+          <button type="button" className="btn ghost grow" onClick={onClose}>
+            Cancel
+          </button>
+          {me.authenticated ? (
+            <button type="button" className="btn primary grow" disabled={!plan?.count} onClick={() => onStart(jobs.floor(c, plan, refCode))}>
+              {plan?.count ? `Buy ${plan.count.toLocaleString('en-US')} for ${usd(plan.totalUsd)}` : 'Buy'}
+            </button>
+          ) : (
+            <button type="button" className="btn primary grow" onClick={me.login}>
+              Sign in to buy
+            </button>
+          )}
+        </div>
+        <p className="note small">Paid in ${symbol} at the live price, plus the fee. Your wallet asks you to approve each one in turn.</p>
       </div>
     </Modal>
   );
@@ -825,7 +1078,7 @@ function MiniPager({ page, pages, onPage }) {
 }
 
 /** One page of a collection's market data (listings filtered and sorted as asked). */
-function useCollectionMarket(c, { page = 1, limit = 1, sort = 'price', picked = {}, version, tick }) {
+function useCollectionMarket(c, { page = 1, limit = 1, sort = 'price', picked = {}, version, tick, q = '', min = '', max = '' }) {
   const me = useMe();
   const [data, setData] = useState(null);
   const traitQs = Object.entries(picked)
@@ -834,20 +1087,71 @@ function useCollectionMarket(c, { page = 1, limit = 1, sort = 'price', picked = 
   useEffect(() => {
     if (!c.collectionAddress) return undefined;
     let live = true;
-    fetch(`/api/c/${encodeURIComponent(c.slug)}/market?page=${page}&limit=${limit}&sort=${sort}&me=${me.wallet || ''}${traitQs}`, { cache: 'no-store' })
+    const extra = `${q ? `&q=${encodeURIComponent(q)}` : ''}${min ? `&min=${encodeURIComponent(min)}` : ''}${max ? `&max=${encodeURIComponent(max)}` : ''}`;
+    fetch(`/api/c/${encodeURIComponent(c.slug)}/market?page=${page}&limit=${limit}&sort=${sort}&me=${me.wallet || ''}${traitQs}${extra}`, { cache: 'no-store' })
       .then((r) => r.json())
       .then((d) => live && !d.error && setData(d))
       .catch(() => undefined);
     return () => {
       live = false;
     };
-  }, [c.slug, c.collectionAddress, page, limit, sort, me.wallet, traitQs, version, tick]);
+  }, [c.slug, c.collectionAddress, page, limit, sort, me.wallet, traitQs, version, tick, q, min, max]);
   return data;
 }
 
+/** Price range (USD) for the listings: two small boxes, applied as you type. */
+function PriceRange({ min, max, onChange }) {
+  const [lo, setLo] = useState(min);
+  const [hi, setHi] = useState(max);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (lo !== min || hi !== max) onChange(lo, hi);
+    }, 400);
+    return () => clearTimeout(t);
+  }, [lo, hi, min, max, onChange]);
+  const clean = (v) => v.replace(/[^0-9.]/g, '').slice(0, 10);
+  return (
+    <div className="price-range" role="group" aria-label="Price range in USD">
+      <input className="input" inputMode="decimal" value={lo} onChange={(e) => setLo(clean(e.target.value))} placeholder="Min $" aria-label="Lowest price" />
+      <span className="note small">to</span>
+      <input className="input" inputMode="decimal" value={hi} onChange={(e) => setHi(clean(e.target.value))} placeholder="Max $" aria-label="Highest price" />
+    </div>
+  );
+}
+
+/** The cart: listings picked to buy together, in a bar at the bottom of the screen. */
+function CartBar({ cart, onClear, onBuy }) {
+  if (!cart.length) return null;
+  const total = cart.reduce((n, l) => n + l.usd, 0);
+  return (
+    <div className="cart-bar" role="region" aria-label="Your cart">
+      <div className="cart-bar-in">
+        <div className="cart-thumbs" aria-hidden="true">
+          {cart.slice(0, 5).map((l) => (l.image ? <Img key={l.id} src={l.image} alt="" /> : <span key={l.id} className="thumb-blank">🍬</span>))}
+          {cart.length > 5 && <span className="cart-more">+{cart.length - 5}</span>}
+        </div>
+        <div className="cart-sum">
+          <span className="note small">
+            {cart.length} item{cart.length === 1 ? '' : 's'}
+          </span>
+          <strong>{usd(total)}</strong>
+        </div>
+        <div className="cart-go">
+          <button type="button" className="btn ghost small-btn" onClick={onClear}>
+            Clear
+          </button>
+          <button type="button" className="btn primary" onClick={onBuy}>
+            Buy {cart.length}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /**
- * "Listed by holders": NFTs holders listed on the marketplace, with trait filters, sorting, paging
- * and a Sweep button. Sits under "Buy from the pool" on a collection page.
+ * "Listed by holders": NFTs holders listed on the marketplace, with trait filters, a name search, a
+ * price range, sorting, paging, a cart (pick several, buy them together) and a Sweep button.
  */
 export function HolderListings({ c, version, onTraded }) {
   const me = useMe();
@@ -855,15 +1159,20 @@ export function HolderListings({ c, version, onTraded }) {
   const [limit, setLimit] = useState(12);
   const [sort, setSort] = useState('price');
   const [picked, setPicked] = useState({});
+  const [q, setQ] = useState('');
+  const [range, setRange] = useState({ min: '', max: '' });
+  const [cart, setCart] = useState([]);
   const [job, setJob] = useState(null);
   const [edit, setEdit] = useState(null);
   const [sweep, setSweep] = useState(false);
   const [tick, setTick] = useState(0);
-  const data = useCollectionMarket(c, { page, limit, sort, picked, version, tick });
+  const data = useCollectionMarket(c, { page, limit, sort, picked, version, tick, q, min: range.min, max: range.max });
   const after = (changed) => {
+    const wasCart = job?.cart;
     setJob(null);
     setEdit(null);
     if (changed) {
+      if (wasCart) setCart([]);
       setTick((t) => t + 1);
       onTraded?.();
     }
@@ -873,7 +1182,18 @@ export function HolderListings({ c, version, onTraded }) {
     setPicked(next);
     setPage(1);
   };
+  const search = useCallback((v) => {
+    setQ(v);
+    setPage(1);
+  }, []);
+  const priceRange = useCallback((min, max) => {
+    setRange({ min, max });
+    setPage(1);
+  }, []);
+  const inCart = (l) => cart.some((x) => x.id === l.id);
+  const toggleCart = (l) => setCart((list) => (list.some((x) => x.id === l.id) ? list.filter((x) => x.id !== l.id) : [...list, { id: l.id, usd: l.usd, image: l.image, name: l.name }]));
   if (!c.collectionAddress || !data || !data.listed) return null;
+  const searching = Boolean(q || range.min || range.max || Object.keys(picked).length);
 
   return (
     <section className="stack" id="listings">
@@ -902,11 +1222,15 @@ export function HolderListings({ c, version, onTraded }) {
           )}
         </span>
       </div>
+      <div className="list-tools">
+        <MiniSearch value={q} onChange={search} label="Search listings" />
+        <PriceRange min={range.min} max={range.max} onChange={priceRange} />
+      </div>
       <ActiveFilters picked={picked} onChange={filter} />
       {data.listings.length ? (
         <div className="thumbs">
           {data.listings.map((l) => (
-            <div key={l.id} className="thumb-actions">
+            <div key={l.id} className={`thumb-actions${inCart(l) ? ' in-cart' : ''}`}>
               <a className="thumb" href={`/nft/${l.asset}`}>
                 {l.image ? <Img src={l.image} alt={l.name || ''} loading="lazy" /> : <span className="thumb-blank">🍬</span>}
                 {l.rank && (
@@ -916,6 +1240,18 @@ export function HolderListings({ c, version, onTraded }) {
                 )}
                 <figcaption>{l.name}</figcaption>
               </a>
+              {!l.mine && !l.busy && !c.suspended && (
+                <button
+                  type="button"
+                  className={`cart-toggle${inCart(l) ? ' on' : ''}`}
+                  onClick={() => need(() => toggleCart(l))}
+                  aria-pressed={inCart(l)}
+                  aria-label={inCart(l) ? `Take ${l.name || 'this NFT'} out of the cart` : `Add ${l.name || 'this NFT'} to the cart`}
+                  title={inCart(l) ? 'In your cart' : 'Add to cart'}
+                >
+                  {inCart(l) ? '✓' : '+'}
+                </button>
+              )}
               {l.mine ? (
                 <div className="owner-actions">
                   <button type="button" className="btn ghost small-btn" disabled={l.busy} onClick={() => setEdit(l)} title="Change the price">
@@ -934,9 +1270,10 @@ export function HolderListings({ c, version, onTraded }) {
           ))}
         </div>
       ) : (
-        <p className="note">No listings match those traits.</p>
+        <p className="note">{searching ? 'No listings match that.' : 'No listings match those traits.'}</p>
       )}
       <Pager page={data.page} pages={data.pages} onPage={setPage} limit={limit} onLimit={(n) => (setLimit(n), setPage(1))} total={data.matched} />
+      <CartBar cart={job ? [] : cart} onClear={() => setCart([])} onBuy={() => setJob({ ...jobs.buySet(cart), cart: true })} />
       {sweep && (
         <SweepModal
           c={c}
@@ -957,9 +1294,10 @@ export function HolderListings({ c, version, onTraded }) {
 }
 
 /** The marketplace section of a collection page: stats, chart, collection offers and recent sales. */
-export function CollectionMarket({ c, version, onTraded }) {
+export function CollectionMarket({ c, version, onTraded, refCode }) {
   const me = useMe();
   const [job, setJob] = useState(null);
+  const [floor, setFloor] = useState(false);
   const [tick, setTick] = useState(0);
   const data = useCollectionMarket(c, { version, tick });
   const offers = usePaged(data?.offers ?? []);
@@ -979,10 +1317,19 @@ export function CollectionMarket({ c, version, onTraded }) {
     <section className="stack market" id="market">
       <div className="row between wrap gap-s">
         <h3 className="section-title">Marketplace</h3>
-        {!(me.wallet && me.wallet === c.creator) && !c.suspended && (
-          <button type="button" className="btn ghost small-btn" onClick={() => need(() => setJob(jobs.offerCollection(c)))}>
-            Make a collection offer
-          </button>
+        {!c.suspended && (
+          <span className="row wrap gap-s">
+            {data.floorUsd != null && (
+              <button type="button" className="btn primary small-btn" onClick={() => setFloor(true)}>
+                Buy floor
+              </button>
+            )}
+            {!(me.wallet && me.wallet === c.creator) && (
+              <button type="button" className="btn ghost small-btn" onClick={() => need(() => setJob(jobs.offerCollection(c)))}>
+                Make a collection offer
+              </button>
+            )}
+          </span>
         )}
       </div>
       <div className="market-stats">
@@ -1054,6 +1401,17 @@ export function CollectionMarket({ c, version, onTraded }) {
           </ul>
           <MiniPager page={sales.page} pages={sales.pages} onPage={sales.setPage} />
         </div>
+      )}
+      {floor && (
+        <FloorModal
+          c={c}
+          refCode={refCode}
+          onClose={() => setFloor(false)}
+          onStart={(j) => {
+            setFloor(false);
+            setJob(j);
+          }}
+        />
       )}
       {job && (job.batch ? <BatchModal job={job} onClose={after} /> : <MarketModal job={job} onClose={after} />)}
     </section>

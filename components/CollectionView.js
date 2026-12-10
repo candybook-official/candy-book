@@ -5,7 +5,7 @@ import Pager, { usePagedList } from './Pager';
 import BrandIcon from './BrandIcon';
 import ShieldIcon from './ShieldIcon';
 import VerifiedIcon from './VerifiedIcon';
-import { ActiveFilters, BatchModal, BulkListModal, CollectionMarket, FilterButton, HolderListings, MarketModal, SweepModal, jobs } from './Market';
+import { ActiveFilters, BatchModal, BulkListModal, CollectionMarket, FilterButton, HolderListings, MarketModal, MiniSearch, SweepModal, jobs } from './Market';
 import { brandIcon } from '../lib/brand-icons.mjs';
 import { Modal, TxSteps, short, solscanAccount, solscanTx, symbol, useApi, useMe, useTxFlow, usd } from './client';
 import Loader from './Loader';
@@ -83,9 +83,10 @@ function MintPanel({ c, pool, onMinted, picked, onUnpick }) {
   const visible = c.phases.filter((p) => p.state !== 'ended');
   const shown = visible.length ? visible : c.phases;
   const pickMode = c.mintMode === 'pick';
-  // Several at once: random mints (or a random pick where buyers pick), up to 10, within what's left.
+  // Several at once: random mints (or a random pick where buyers pick), as many as are left (and your
+  // wallet limit allows). Big runs are prepared 10 at a time as you approve them.
   const canMany = !(pickMode && picked);
-  const maxFor = (e) => Math.max(1, Math.min(10, c.supply - c.minted, e?.limit ? Math.max(1, e.limit - e.minted) : 10));
+  const maxFor = (e) => Math.max(1, Math.min(10_000, c.supply - c.minted, e?.limit ? Math.max(1, e.limit - e.minted) : Infinity));
   const stepUsd = pool ? (pool.startUsd * pool.stepPct) / 100 : 0;
   const estimate = (p, n) => (pool ? n * pool.buyUsd + stepUsd * ((n * (n - 1)) / 2) : n * (p.priceUsd || 0));
 
@@ -188,14 +189,26 @@ function MintPanel({ c, pool, onMinted, picked, onUnpick }) {
                         <div className="qty-row">
                           <span className="label">How many</span>
                           <div className="qty-stepper" role="group" aria-label="How many to mint">
-                            <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} disabled={Math.min(qty, maxFor(e)) <= 1} aria-label="One less">
+                            <button type="button" onClick={() => setQty((q) => Math.max(1, Math.min(q, maxFor(e)) - 1))} disabled={Math.min(qty, maxFor(e)) <= 1} aria-label="One less">
                               −
                             </button>
-                            <span aria-live="polite">{Math.min(qty, maxFor(e))}</span>
+                            <input
+                              className="qty-input"
+                              inputMode="numeric"
+                              value={Math.min(qty, maxFor(e))}
+                              onChange={(ev) => setQty(Math.max(1, Math.min(maxFor(e), Number(ev.target.value.replace(/[^0-9]/g, '').slice(0, 5)) || 1)))}
+                              onFocus={(ev) => ev.target.select()}
+                              aria-label="How many to mint"
+                            />
                             <button type="button" onClick={() => setQty((q) => Math.min(maxFor(e), q + 1))} disabled={qty >= maxFor(e)} aria-label="One more">
                               +
                             </button>
                           </div>
+                          {Math.min(qty, maxFor(e)) < maxFor(e) && maxFor(e) > 2 && (
+                            <button type="button" className="link-btn small" onClick={() => setQty(maxFor(e))}>
+                              Max ({maxFor(e).toLocaleString('en-US')})
+                            </button>
+                          )}
                           {(pool || p.priceUsd > 0) && Math.min(qty, maxFor(e)) > 1 && <span className="note small">≈ {usd(estimate(p, Math.min(qty, maxFor(e))))} + fee</span>}
                         </div>
                       )}
@@ -271,12 +284,13 @@ function CollectionGallery({ c, version }) {
   const [sort, setSort] = useState('idx');
   const [status, setStatus] = useState('all');
   const [traits, setTraits] = useState({});
+  const [q, setQ] = useState('');
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const traitQs = traitQuery(traits);
   useEffect(() => {
     let live = true;
-    fetch(`/api/c/${encodeURIComponent(c.slug)}/items?all=1&page=${page}&limit=${limit}&sort=${sort}&status=${status}${traitQs}`, { cache: 'no-store' })
+    fetch(`/api/c/${encodeURIComponent(c.slug)}/items?all=1&page=${page}&limit=${limit}&sort=${sort}&status=${status}${traitQs}${q ? `&q=${encodeURIComponent(q)}` : ''}`, { cache: 'no-store' })
       .then(async (r) => {
         const d = await r.json();
         if (!r.ok) throw new Error(d.error || 'Could not load the collection');
@@ -289,7 +303,7 @@ function CollectionGallery({ c, version }) {
     return () => {
       live = false;
     };
-  }, [c.slug, page, limit, sort, status, traitQs, version]);
+  }, [c.slug, page, limit, sort, status, traitQs, q, version]);
 
   const goPage = (p) => {
     setPage(p);
@@ -299,7 +313,11 @@ function CollectionGallery({ c, version }) {
     setTraits(next);
     setPage(1);
   };
-  const filtered = Object.keys(traits).length > 0 || status !== 'all';
+  const filtered = Object.keys(traits).length > 0 || status !== 'all' || Boolean(q);
+  const search = useCallback((v) => {
+    setQ(v);
+    setPage(1);
+  }, []);
 
   return (
     <div className="stack" ref={top}>
@@ -312,6 +330,7 @@ function CollectionGallery({ c, version }) {
               {data.minted ? ` · ${data.minted.toLocaleString()} minted` : ''}
             </span>
           )}
+          <MiniSearch value={q} onChange={search} label="Search the collection" />
           {data && <FilterButton traits={data.traits ?? []} picked={traits} onChange={filter} />}
           <select
             className="input sort-select"
@@ -369,7 +388,7 @@ function CollectionGallery({ c, version }) {
               })}
             </div>
           ) : (
-            <p className="note">Nothing matches those filters.</p>
+            <p className="note">{q ? `Nothing matches “${q}”.` : 'Nothing matches those filters.'}</p>
           )}
           <Pager
             page={data.page}
@@ -402,11 +421,12 @@ function PickGrid({ c, picked, onPick, version, onMinted }) {
   const [sweep, setSweep] = useState(false);
   const [job, setJob] = useState(null);
   const [tick, setTick] = useState(0);
+  const [q, setQ] = useState('');
   const livePhase = c.phases.find((p) => p.state === 'live');
   const traitQs = traitQuery(traits);
   useEffect(() => {
     let live = true;
-    fetch(`/api/c/${encodeURIComponent(c.slug)}/items?page=${page}&limit=${limit}&sort=${sort}${traitQs}`, { cache: 'no-store' })
+    fetch(`/api/c/${encodeURIComponent(c.slug)}/items?page=${page}&limit=${limit}&sort=${sort}${traitQs}${q ? `&q=${encodeURIComponent(q)}` : ''}`, { cache: 'no-store' })
       .then(async (r) => {
         const d = await r.json();
         if (!r.ok) throw new Error(d.error || 'Could not load the NFTs');
@@ -419,7 +439,11 @@ function PickGrid({ c, picked, onPick, version, onMinted }) {
     return () => {
       live = false;
     };
-  }, [c.slug, page, limit, sort, traitQs, version, tick]);
+  }, [c.slug, page, limit, sort, traitQs, q, version, tick]);
+  const search = useCallback((v) => {
+    setQ(v);
+    setPage(1);
+  }, []);
 
   function goPage(p) {
     setPage(p);
@@ -437,9 +461,10 @@ function PickGrid({ c, picked, onPick, version, onMinted }) {
         <span className="row wrap gap-s">
           {data && (
             <span className="note small">
-              {data.total.toLocaleString()} {Object.keys(traits).length ? 'match' : 'left to mint'}
+              {data.total.toLocaleString()} {Object.keys(traits).length || q ? 'match' : 'left to mint'}
             </span>
           )}
+          <MiniSearch value={q} onChange={search} label="Search NFTs left to mint" />
           {data && <FilterButton traits={data.traits ?? []} picked={traits} onChange={filter} />}
           <select
             className="input sort-select"
@@ -477,7 +502,7 @@ function PickGrid({ c, picked, onPick, version, onMinted }) {
               ))}
             </div>
           ) : (
-            <p className="note">No unminted NFTs match those traits.</p>
+            <p className="note">{q ? `No unminted NFTs match “${q}”.` : 'No unminted NFTs match those traits.'}</p>
           )}
           <Pager
             page={data.page}
@@ -646,17 +671,22 @@ function PoolMarket({ c, version, onTraded }) {
   const [sweep, setSweep] = useState(false);
   const [job, setJob] = useState(null);
   const [tick, setTick] = useState(0);
+  const [q, setQ] = useState('');
   const traitQs = traitQuery(traits);
+  const search = useCallback((v) => {
+    setQ(v);
+    setPage(1);
+  }, []);
   useEffect(() => {
     let live = true;
-    fetch(`/api/c/${encodeURIComponent(c.slug)}/pool?page=${page}&limit=${limit}&sort=${sort}${traitQs}`, { cache: 'no-store' })
+    fetch(`/api/c/${encodeURIComponent(c.slug)}/pool?page=${page}&limit=${limit}&sort=${sort}${traitQs}${q ? `&q=${encodeURIComponent(q)}` : ''}`, { cache: 'no-store' })
       .then((r) => r.json())
       .then((d) => live && !d.error && setData(d))
       .catch(() => undefined);
     return () => {
       live = false;
     };
-  }, [c.slug, page, limit, sort, traitQs, version, tick]);
+  }, [c.slug, page, limit, sort, traitQs, q, version, tick]);
   if (!data || !data.all) return null;
   const filter = (next) => {
     setTraits(next);
@@ -670,6 +700,7 @@ function PoolMarket({ c, version, onTraded }) {
           <span className="note small">
             {data.all.toLocaleString()} for sale · {usd(data.pool.buyUsd)} each now
           </span>
+          <MiniSearch value={q} onChange={search} label="Search the pool" />
           <FilterButton traits={data.traits ?? []} picked={traits} onChange={filter} />
           <select
             className="input sort-select"
@@ -708,7 +739,7 @@ function PoolMarket({ c, version, onTraded }) {
           ))}
         </div>
       ) : (
-        <p className="note">No pool NFTs match those traits.</p>
+        <p className="note">{q ? `No pool NFTs match “${q}”.` : 'No pool NFTs match those traits.'}</p>
       )}
       <Pager
         page={data.page}
@@ -756,6 +787,91 @@ function PoolMarket({ c, version, onTraded }) {
           }}
         />
       )}
+    </div>
+  );
+}
+
+/** "5m ago", "3h ago", "2d ago", then the date. */
+function ago(at) {
+  const t = new Date(at).getTime();
+  if (Number.isNaN(t)) return '';
+  const s = Math.max(0, (Date.now() - t) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  if (s < 7 * 86400) return `${Math.floor(s / 86400)}d ago`;
+  return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+/** "Recently minted": who minted what, newest first, with search (name or wallet) and pages. */
+function RecentMints({ c, version }) {
+  const top = useRef(null);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(12);
+  const [q, setQ] = useState('');
+  const [data, setData] = useState(null);
+  const search = useCallback((v) => {
+    setQ(v);
+    setPage(1);
+  }, []);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/c/${encodeURIComponent(c.slug)}/minted?page=${page}&limit=${limit}${q ? `&q=${encodeURIComponent(q)}` : ''}`, { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!live || d.error) return;
+        setData(d);
+        if (d.pages && d.pages < page) setPage(d.pages);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [c.slug, page, limit, q, version, c.minted]);
+  if (!data || (!data.total && !q)) return null;
+  const goPage = (p) => {
+    setPage(p);
+    top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  return (
+    <div className="stack" ref={top}>
+      <div className="row between wrap gap-s">
+        <h3 className="section-title">Recently minted</h3>
+        <span className="row wrap gap-s">
+          <span className="note small">
+            {data.total.toLocaleString()} {q ? 'match' : 'minted'}
+          </span>
+          <MiniSearch value={q} onChange={search} placeholder="Search name, # or wallet" label="Search recent mints" />
+        </span>
+      </div>
+      {data.items.length ? (
+        <div className="thumbs pick-grid">
+          {data.items.map((it) => (
+            <a key={it.asset} className="thumb recent-mint" href={`/nft/${it.asset}`}>
+              {it.image ? <Img src={it.image} alt={it.name || ''} loading="lazy" /> : <span className="thumb-blank">🍬</span>}
+              <figcaption>
+                <span className="recent-name">{it.name || 'Minted NFT'}</span>
+                <span className="recent-meta">
+                  {short(it.wallet)} · {ago(it.at)}
+                </span>
+              </figcaption>
+            </a>
+          ))}
+        </div>
+      ) : (
+        <p className="note">No mints match “{q}”.</p>
+      )}
+      <Pager
+        page={data.page}
+        pages={data.pages}
+        onPage={goPage}
+        limit={limit}
+        total={data.total}
+        onLimit={(n) => {
+          setLimit(n);
+          setPage(1);
+        }}
+      />
     </div>
   );
 }
@@ -1079,6 +1195,7 @@ function ExternalCollection({ c, version, onTraded }) {
 }
 
 export default function CollectionView({ slug }) {
+  const ref = useRef_(slug);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [version, setVersion] = useState(0);
@@ -1176,7 +1293,7 @@ export default function CollectionView({ slug }) {
             <CollectionGallery c={c} version={version} />
           )}
           <YourNfts c={c} version={version} pool={data.pool} onTraded={refresh} />
-          <CollectionMarket c={c} version={version} onTraded={refresh} />
+          <CollectionMarket c={c} version={version} onTraded={refresh} refCode={ref} />
         </div>
         <div className="stack mint-col">
           <MintPanel
@@ -1194,6 +1311,7 @@ export default function CollectionView({ slug }) {
           <ShareBox c={c} />
         </div>
       </div>
+      <RecentMints c={c} version={version} />
       <h2 className="section-title big">Analytics</h2>
       <Analytics a={data.analytics} referrals={c.referralPct > 0} />
     </div>

@@ -26,5 +26,5 @@ export const POST = route(
     const item = Number.isInteger(b.item) && b.item >= 0 ? b.item : null;
     return prepareMint(user, b.collectionId.slice(0, 36), Number(b.phase ?? 0), ref, item);
   },
-  { scope: 'mint', max: 20 }
+  { scope: 'mint', max: 40 }
 );

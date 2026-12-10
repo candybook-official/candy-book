@@ -8780,3 +8780,290 @@ a.home-feature:hover {
     animation: none;
   }
 }
+
+/* ── Search, price range, cart, buy floor, recently minted ── */
+.mini-search {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 220px;
+  min-width: 160px;
+  max-width: 100%;
+  min-height: 38px;
+  padding: 0 8px 0 12px;
+  gap: 6px;
+  border-radius: 14px;
+  border: 2px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.mini-search:focus-within {
+  border-color: var(--accent);
+}
+
+.mini-search svg {
+  flex: none;
+}
+
+.mini-search input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  padding: 6px 0;
+}
+
+.mini-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.mini-search-x {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--border);
+  color: var(--text);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.list-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.list-tools .mini-search {
+  flex: 1 1 220px;
+  max-width: 340px;
+}
+
+.price-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.price-range .input {
+  width: 92px;
+  min-height: 38px;
+  padding: 0 10px;
+  font-size: 14px;
+}
+
+.thumb-actions {
+  position: relative;
+}
+
+.cart-toggle {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid var(--outline);
+  background: var(--surface);
+  color: var(--text);
+  font-family: Fredoka, system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--outline);
+}
+
+.cart-toggle.on {
+  background: var(--accent);
+  color: #FFF;
+}
+
+.thumb-actions.in-cart .thumb img {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.cart-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  display: flex;
+  justify-content: center;
+  padding: 0 12px calc(12px + env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+
+.cart-bar-in {
+  pointer-events: auto;
+  width: min(720px, 100%);
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 22px;
+  border: 3px solid var(--outline);
+  background: var(--surface);
+  box-shadow: 0 5px 0 var(--outline);
+}
+
+.cart-thumbs {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+
+.cart-thumbs img,
+.cart-thumbs .thumb-blank,
+.cart-more {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 2px solid var(--outline);
+  object-fit: cover;
+  background: var(--bg);
+  margin-left: -10px;
+}
+
+.cart-thumbs > :first-child {
+  margin-left: 0;
+}
+
+.cart-more {
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.cart-sum {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.cart-sum strong {
+  font-family: Fredoka, system-ui, sans-serif;
+  font-size: 18px;
+  white-space: nowrap;
+}
+
+.cart-go {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+@media (max-width: 520px) {
+  .cart-thumbs {
+    display: none;
+  }
+
+  .cart-bar-in {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .cart-go .btn {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}
+
+/* room at the bottom of the page so the cart bar never covers the last row */
+body:has(.cart-bar) {
+  padding-bottom: 92px;
+}
+
+.floor-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 2px solid var(--border);
+  background: var(--bg);
+}
+
+.batch-list {
+  max-height: min(46vh, 380px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.qty-stepper .qty-input {
+  width: 64px;
+  min-width: 44px;
+  height: 34px;
+  border: 0;
+  border-left: 2px solid var(--border);
+  border-right: 2px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  text-align: center;
+  font-family: Fredoka, system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 17px;
+  padding: 0 4px;
+  outline: none;
+}
+
+.qty-stepper .qty-input:focus {
+  background: var(--surface);
+}
+
+.recent-mint figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.recent-mint .recent-name {
+  color: var(--text);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recent-mint .recent-meta {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 640px) {
+  .mini-search,
+  .list-tools .mini-search {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .price-range {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .price-range .input {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+  }
+}

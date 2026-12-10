@@ -10,5 +10,5 @@ export const POST = route(
     if (typeof b.id !== 'string' || typeof b.signed !== 'string') throw new MarketError('Bad request');
     return submitTrade(user, b.id.slice(0, 36), b.signed, { card: true });
   },
-  { scope: 'market-submit', max: 30 }
+  { scope: 'market-submit', max: 200 }
 );

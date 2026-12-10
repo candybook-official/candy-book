@@ -11,5 +11,5 @@ export const POST = route(
     if (!b.id || typeof b.signed !== 'string' || b.signed.length > 4000) throw new MintError('Bad request');
     return { ok: true, ...(await submitMint(user, String(b.id), b.signed, { card: true })) };
   },
-  { scope: 'mint', max: 20 }
+  { scope: 'mint-submit', max: 200 }
 );

@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 const SHOWN = ['LIVE', 'ENDING', 'CLOSED'];
 
 /**
- * GET ?page=&limit=&sort=idx|rarity|rarity-desc&trait=Type:Value (repeatable)
+ * GET ?page=&limit=&sort=idx|rarity|rarity-desc&trait=Type:Value (repeatable)&q=<name search>
  *
  * Default: NFTs still free to mint, for collections where buyers pick (up to 100 a page), plus the trait
  * values left (for the filter).
@@ -33,7 +33,7 @@ export const GET = route(
       const status = ['minted', 'available'].includes(sp.get('status')) ? sp.get('status') : 'all';
       const minted = await mintedNames(c);
       const [{ items, total }, traits] = await Promise.all([
-        collectionItems(c.id, page, limit, { sort, status, minted, traits: ranked ? parseTraitFilter(sp.getAll('trait')) : {} }),
+        collectionItems(c.id, page, limit, { sort, status, minted, q: sp.get('q'), traits: ranked ? parseTraitFilter(sp.getAll('trait')) : {} }),
         ranked ? allTraits(c.id).catch(() => []) : [],
       ]);
       return { items, traits, rarity: Boolean(ranked), minted: minted.size, ...pageInfo(total, page, limit) };
@@ -43,7 +43,7 @@ export const GET = route(
     if (c.mint_mode !== 'pick') throw new CollectionError('This collection mints a random NFT');
     const ranked = await ensureRarity(c).catch(() => false);
     const [{ items, total }, traits] = await Promise.all([
-      availableItems(c.id, page, limit, { sort, traits: ranked ? parseTraitFilter(sp.getAll('trait')) : {} }),
+      availableItems(c.id, page, limit, { sort, q: sp.get('q'), traits: ranked ? parseTraitFilter(sp.getAll('trait')) : {} }),
       ranked ? freeTraits(c.id).catch(() => []) : [],
     ]);
     return { items, traits, rarity: Boolean(ranked), ...pageInfo(total, page, limit) };

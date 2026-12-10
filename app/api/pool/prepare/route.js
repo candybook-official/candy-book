@@ -18,5 +18,5 @@ export const POST = route(
     if (b.action === 'sweep') return preparePoolSweep(user, b.collectionId.slice(0, 36), { count: b.count, sort: String(b.sort ?? 'new'), traits: cleanTraits(b.traits) });
     throw new PoolError('Bad request');
   },
-  { scope: 'pool', max: 20 }
+  { scope: 'pool', max: 40 }
 );
