@@ -889,7 +889,7 @@ export function SweepModal({ c, source, traits, initial, phase, refCode, onClose
           </select>
         </label>
         <div className={noCap ? 'stack tight' : 'sweep-two'}>
-          <label className="stack tight">
+          <div className="stack tight" role="group" aria-label="How many">
             <span className="label">How many</span>
             <div className="row gap-xs">
               <button type="button" className="btn ghost small-btn" disabled={count <= 1} onClick={() => (setOver(false), setCount((n) => Math.max(1, n - 1)))} aria-label="Fewer">
@@ -905,7 +905,7 @@ export function SweepModal({ c, source, traits, initial, phase, refCode, onClose
               </button>
             </div>
             {over && max != null && count >= max && <span className="note small">That&apos;s the most there are right now.</span>}
-          </label>
+          </div>
           {!noCap && (
             <label className="stack tight">
               <span className="label">Max price each (optional)</span>
@@ -1018,7 +1018,7 @@ export function FloorModal({ c, refCode, onClose, onStart }) {
     <Modal title="Buy floor" onClose={onClose}>
       <div className="stack sweep-dialog">
         <p className="note small">Buys the cheapest ones in {c.name} right now, wherever they are: holders&apos; listings, the pool or the mint.</p>
-        <label className="stack tight">
+        <div className="stack tight" role="group" aria-label="How many">
           <span className="label">How many</span>
           <div className="row gap-xs">
             <button type="button" className="btn ghost small-btn" disabled={count <= 1} onClick={() => (setOver(false), setCount((n) => Math.max(1, n - 1)))} aria-label="Fewer">
@@ -1034,7 +1034,7 @@ export function FloorModal({ c, refCode, onClose, onStart }) {
             </button>
           </div>
           {over && max != null && count >= max && <span className="note small">That&apos;s the most you can buy right now.</span>}
-        </label>
+        </div>
         {error ? (
           <p className="error">{error}</p>
         ) : !plan ? (
