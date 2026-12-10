@@ -68,6 +68,7 @@ function MintPanel({ c, pool, onMinted, picked, onUnpick }) {
   const [elig, setElig] = useState({});
   const [active, setActive] = useState(null);
   const [qty, setQty] = useState(1);
+  const [over, setOver] = useState(false); // asked for more than can be minted: the box shows the most
   const [job, setJob] = useState(null);
   const flow = useTxFlow(me.wallet, { prepareUrl: '/api/mint/prepare', submitUrl: '/api/mint/submit' });
   const soldOut = c.minted >= c.supply;
@@ -109,7 +110,6 @@ function MintPanel({ c, pool, onMinted, picked, onUnpick }) {
         <div className="price-now">
           <span className="note">Price now</span>
           <strong>{usd(pool.buyUsd)}</strong>
-          <span className="note small">+{usd((pool.startUsd * pool.stepPct) / 100)} per NFT</span>
         </div>
       )}
       {(ended || soldOut) && <p className="phase-line">{soldOut ? 'Sold out 🍬' : 'Mint ended'}</p>}
@@ -190,26 +190,26 @@ function MintPanel({ c, pool, onMinted, picked, onUnpick }) {
                         <div className="qty-row">
                           <span className="label">How many</span>
                           <div className="qty-stepper" role="group" aria-label="How many to mint">
-                            <button type="button" onClick={() => setQty((q) => Math.max(1, Math.min(q, maxFor(e)) - 1))} disabled={Math.min(qty, maxFor(e)) <= 1} aria-label="One less">
+                            <button type="button" onClick={() => (setOver(false), setQty((q) => Math.max(1, Math.min(q, maxFor(e)) - 1)))} disabled={Math.min(qty, maxFor(e)) <= 1} aria-label="One less">
                               −
                             </button>
                             <input
                               className="qty-input"
                               inputMode="numeric"
                               value={Math.min(qty, maxFor(e))}
-                              onChange={(ev) => setQty(Math.max(1, Math.min(maxFor(e), Number(ev.target.value.replace(/[^0-9]/g, '').slice(0, 5)) || 1)))}
+                              onChange={(ev) => {
+                                const n = Number(ev.target.value.replace(/[^0-9]/g, '').slice(0, 5)) || 1;
+                                setOver(n > maxFor(e));
+                                setQty(Math.max(1, Math.min(maxFor(e), n)));
+                              }}
                               onFocus={(ev) => ev.target.select()}
                               aria-label="How many to mint"
                             />
-                            <button type="button" onClick={() => setQty((q) => Math.min(maxFor(e), q + 1))} disabled={qty >= maxFor(e)} aria-label="One more">
+                            <button type="button" onClick={() => (setOver(false), setQty((q) => Math.min(maxFor(e), q + 1)))} disabled={qty >= maxFor(e)} aria-label="One more">
                               +
                             </button>
                           </div>
-                          {Math.min(qty, maxFor(e)) < maxFor(e) && maxFor(e) > 2 && (
-                            <button type="button" className="link-btn small" onClick={() => setQty(maxFor(e))}>
-                              Max ({maxFor(e).toLocaleString('en-US')})
-                            </button>
-                          )}
+                          {over && qty >= maxFor(e) && <span className="note small">That&apos;s the most you can mint right now.</span>}
                           {(pool || p.priceUsd > 0) && Math.min(qty, maxFor(e)) > 1 && <span className="note small">≈ {usd(estimate(p, Math.min(qty, maxFor(e))))} + fee</span>}
                         </div>
                       )}

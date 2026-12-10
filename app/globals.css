@@ -9034,6 +9034,8 @@ body:has(.cart-bar) {
   display: flex;
   flex-direction: column;
   gap: 1px;
+  /* line the text up with the picture inside its frame */
+  padding: 0 6px;
 }
 
 .recent-mint .recent-name {

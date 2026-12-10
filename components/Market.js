@@ -800,8 +800,12 @@ export function SweepModal({ c, source, traits, initial, phase, refCode, onClose
   const chosen = Object.values(picked).reduce((n, v) => n + v.length, 0);
   // As many as match right now (the count can't go past that).
   const max = preview ? Math.max(1, Math.min(10_000, preview.matches)) : null;
+  const [over, setOver] = useState(false); // asked for more than there are: the box shows the most
   useEffect(() => {
-    if (max != null && count > max) setCount(max);
+    if (max != null && count > max) {
+      setCount(max);
+      setOver(true);
+    }
   }, [max, count]);
   const orders = mint
     ? [
@@ -875,19 +879,19 @@ export function SweepModal({ c, source, traits, initial, phase, refCode, onClose
           <label className="stack tight">
             <span className="label">How many</span>
             <div className="row gap-xs">
-              <button type="button" className="btn ghost small-btn" disabled={count <= 1} onClick={() => setCount((n) => Math.max(1, n - 1))} aria-label="Fewer">
+              <button type="button" className="btn ghost small-btn" disabled={count <= 1} onClick={() => (setOver(false), setCount((n) => Math.max(1, n - 1)))} aria-label="Fewer">
                 −
               </button>
-              <input className="input sweep-n" inputMode="numeric" value={count} onChange={(e) => setCount(Math.min(max ?? 10_000, Math.max(1, Number(e.target.value.replace(/[^0-9]/g, '').slice(0, 5)) || 1)))} aria-label="How many" />
-              <button type="button" className="btn ghost small-btn" disabled={max != null && count >= max} onClick={() => setCount((n) => Math.min(max ?? 10_000, n + 1))} aria-label="More">
+              <input className="input sweep-n" inputMode="numeric" value={count} onChange={(e) => {
+                const n = Math.max(1, Number(e.target.value.replace(/[^0-9]/g, '').slice(0, 5)) || 1);
+                setOver(n > (max ?? 10_000));
+                setCount(Math.min(max ?? 10_000, n));
+              }} aria-label="How many" />
+              <button type="button" className="btn ghost small-btn" disabled={max != null && count >= max} onClick={() => (setOver(false), setCount((n) => Math.min(max ?? 10_000, n + 1)))} aria-label="More">
                 +
               </button>
-              {max != null && max > 1 && count < max && (
-                <button type="button" className="link-btn small" onClick={() => setCount(max)}>
-                  Max ({max.toLocaleString('en-US')})
-                </button>
-              )}
             </div>
+            {over && max != null && count >= max && <span className="note small">That&apos;s the most there are right now.</span>}
           </label>
           {!noCap && (
             <label className="stack tight">
@@ -983,8 +987,12 @@ export function FloorModal({ c, refCode, onClose, onStart }) {
     };
   }, [api, c.slug, count]);
   const max = plan ? Math.max(1, plan.available) : null;
+  const [over, setOver] = useState(false); // asked for more than there are: the box shows the most
   useEffect(() => {
-    if (max != null && count > max) setCount(max);
+    if (max != null && count > max) {
+      setCount(max);
+      setOver(true);
+    }
   }, [max, count]);
   const parts = plan
     ? [
@@ -1000,19 +1008,19 @@ export function FloorModal({ c, refCode, onClose, onStart }) {
         <label className="stack tight">
           <span className="label">How many</span>
           <div className="row gap-xs">
-            <button type="button" className="btn ghost small-btn" disabled={count <= 1} onClick={() => setCount((n) => Math.max(1, n - 1))} aria-label="Fewer">
+            <button type="button" className="btn ghost small-btn" disabled={count <= 1} onClick={() => (setOver(false), setCount((n) => Math.max(1, n - 1)))} aria-label="Fewer">
               −
             </button>
-            <input className="input sweep-n" inputMode="numeric" value={count} onChange={(e) => setCount(Math.min(max ?? 10_000, Math.max(1, Number(e.target.value.replace(/[^0-9]/g, '').slice(0, 5)) || 1)))} aria-label="How many" />
-            <button type="button" className="btn ghost small-btn" disabled={max != null && count >= max} onClick={() => setCount((n) => Math.min(max ?? 10_000, n + 1))} aria-label="More">
+            <input className="input sweep-n" inputMode="numeric" value={count} onChange={(e) => {
+                const n = Math.max(1, Number(e.target.value.replace(/[^0-9]/g, '').slice(0, 5)) || 1);
+                setOver(n > (max ?? 10_000));
+                setCount(Math.min(max ?? 10_000, n));
+              }} aria-label="How many" />
+            <button type="button" className="btn ghost small-btn" disabled={max != null && count >= max} onClick={() => (setOver(false), setCount((n) => Math.min(max ?? 10_000, n + 1)))} aria-label="More">
               +
             </button>
-            {max != null && max > 1 && count < max && (
-              <button type="button" className="link-btn small" onClick={() => setCount(max)}>
-                Max ({max.toLocaleString('en-US')})
-              </button>
-            )}
           </div>
+          {over && max != null && count >= max && <span className="note small">That&apos;s the most you can buy right now.</span>}
         </label>
         {error ? (
           <p className="error">{error}</p>
