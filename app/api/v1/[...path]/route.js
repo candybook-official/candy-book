@@ -4,6 +4,7 @@ import { match } from '../../../../lib/api-v1';
 import { CollectionError } from '../../../../lib/collections';
 import { MarketError } from '../../../../lib/market';
 import { PoolError } from '../../../../lib/pool';
+import { MintError } from '../../../../lib/mint';
 import { NftError } from '../../../../lib/nfts';
 import { DasError } from '../../../../lib/das';
 
@@ -18,7 +19,7 @@ const CORS = {
   'Access-Control-Expose-Headers': 'X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, X-RateLimit-Daily-Limit, X-RateLimit-Daily-Remaining, X-Plan, Retry-After',
 };
 
-const KNOWN = [CollectionError, MarketError, PoolError, NftError, DasError];
+const KNOWN = [CollectionError, MarketError, PoolError, MintError, NftError, DasError];
 
 function send(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data, (_k, v) => (typeof v === 'bigint' ? v.toString() : v)), {

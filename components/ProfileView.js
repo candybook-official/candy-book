@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { short, solscanAccount } from './client';
 import Pager from './Pager';
 import Loader from './Loader';
+import { LoadError } from './ErrorScreen';
 import Mark from './Mark';
 import VerifiedIcon from './VerifiedIcon';
 import { CollectionCard } from './ExploreGrid';
@@ -27,7 +28,7 @@ export default function ProfileView({ wallet }) {
       live = false;
     };
   }, [wallet, page, limit]);
-  if (error) return <p className="error">{error}</p>;
+  if (error) return <LoadError error={error} what="profile" />;
   if (!data) return <Loader page label="Loading profile" />;
   const title = data.verified ? data.name || `@${data.handle}` : short(wallet);
   return (

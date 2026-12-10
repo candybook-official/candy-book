@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Modal, TxSteps, clusterName, short, solscanAccount, symbol, usd, useApi, useConfirm, useMe, useTxFlow } from '../client';
 import Loader from '../Loader';
+import { LoadError } from '../ErrorScreen';
 import Img from '../Img';
 import { Countdown } from './Countdown';
 
@@ -216,7 +217,7 @@ export default function RaffleView({ id }) {
     return () => clearInterval(t);
   }, [r?.phase, r?.winnersList, load]);
 
-  if (error) return <p className="error">{error}</p>;
+  if (error) return <LoadError error={error} what="raffle" home="/raffles" />;
   if (!r) return <Loader page />;
 
   const pct = r.maxTickets ? Math.min(100, (r.sold / r.maxTickets) * 100) : 0;

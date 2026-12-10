@@ -9067,3 +9067,249 @@ body:has(.cart-bar) {
     min-width: 0;
   }
 }
+
+/* ── Error screens: 404, something broke, not found inside a page ── */
+.err-page {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.err-top {
+  position: relative;
+  z-index: 2;
+}
+
+.err-main {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(8px, 3vw, 32px) clamp(14px, 4vw, 48px) clamp(32px, 6vw, 72px);
+}
+
+.err-main.inline {
+  padding: clamp(24px, 6vw, 64px) 0;
+}
+
+.err-card {
+  width: min(560px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  padding: clamp(24px, 5vw, 40px) clamp(18px, 5vw, 40px);
+  border-radius: 32px;
+  border: 3px solid var(--outline);
+  background: var(--surface);
+  box-shadow: 0 8px 0 var(--outline);
+}
+
+.err-code {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(2px, 1vw, 8px);
+  font-family: Fredoka, system-ui, sans-serif;
+  font-weight: 700;
+  font-size: clamp(72px, 20vw, 132px);
+  line-height: 1;
+  color: var(--accent);
+  -webkit-text-stroke: 3px var(--outline);
+  paint-order: stroke fill;
+  text-shadow: 0 6px 0 var(--outline);
+  user-select: none;
+}
+
+.err-digit {
+  display: inline-block;
+  animation: err-hop 2.8s ease-in-out infinite;
+}
+
+.err-digit:last-child {
+  animation-delay: 0.35s;
+}
+
+.err-zero {
+  display: inline-flex;
+  width: clamp(96px, 26vw, 168px);
+  animation: err-bob 2.4s ease-in-out infinite;
+}
+
+.err-candy {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 5px 0 var(--outline));
+}
+
+.err-wrap-left,
+.err-wrap-right {
+  transform-box: fill-box;
+  animation: err-twist 1.2s ease-in-out infinite alternate;
+}
+
+.err-wrap-left {
+  transform-origin: right center;
+}
+
+.err-wrap-right {
+  transform-origin: left center;
+  animation-delay: 0.6s;
+}
+
+.err-candy.puzzled .err-pupil {
+  animation: err-look 3.2s ease-in-out infinite;
+}
+
+.err-candy.dizzy .err-face {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: err-wobble 1.6s ease-in-out infinite;
+}
+
+@keyframes err-hop {
+  0%,
+  70%,
+  100% {
+    transform: translateY(0);
+  }
+  80% {
+    transform: translateY(-12px);
+  }
+}
+
+@keyframes err-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-6deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(6deg);
+  }
+}
+
+@keyframes err-twist {
+  from {
+    transform: scaleY(1);
+  }
+  to {
+    transform: scaleY(0.82);
+  }
+}
+
+@keyframes err-look {
+  0%,
+  35%,
+  100% {
+    transform: translateX(0);
+  }
+  45%,
+  60% {
+    transform: translateX(-7px);
+  }
+  70%,
+  85% {
+    transform: translateX(1px) translateY(-3px);
+  }
+}
+
+@keyframes err-wobble {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+
+.err-title {
+  margin: 6px 0 0;
+  font-family: Fredoka, system-ui, sans-serif;
+  font-weight: 700;
+  font-size: clamp(24px, 6vw, 34px);
+  line-height: 1.15;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.err-text {
+  margin: 0;
+  max-width: 42ch;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.err-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+  width: 100%;
+}
+
+.err-actions .btn {
+  min-width: 150px;
+}
+
+.err-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding-top: 14px;
+  margin-top: 4px;
+  border-top: 2px dashed var(--border);
+  width: 100%;
+}
+
+.err-links .pill-s {
+  text-decoration: none;
+  color: var(--text);
+}
+
+.err-ref {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .err-top .wordmark.small {
+    display: inline;
+    font-size: 24px;
+  }
+}
+
+@media (max-width: 480px) {
+  .err-actions .btn {
+    flex: 1 1 100%;
+  }
+
+  .err-card {
+    border-radius: 26px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .err-digit,
+  .err-zero,
+  .err-wrap-left,
+  .err-wrap-right,
+  .err-candy .err-pupil,
+  .err-candy .err-face {
+    animation: none;
+  }
+}

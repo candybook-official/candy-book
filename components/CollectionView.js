@@ -10,6 +10,7 @@ import { brandIcon } from '../lib/brand-icons.mjs';
 import { Modal, TxSteps, short, solscanAccount, solscanTx, symbol, useApi, useMe, useTxFlow, usd } from './client';
 import Loader from './Loader';
 import Img from './Img';
+import { LoadError } from './ErrorScreen';
 
 // Public collection page: details, mint phases (with your eligibility), referral link, your NFTs, marketplace, analytics.
 
@@ -1220,7 +1221,7 @@ export default function CollectionView({ slug }) {
     setVersion((v) => v + 1);
   };
 
-  if (error && !data) return <p className="error">{error}</p>;
+  if (error && !data) return <LoadError error={error} what="collection" />;
   if (!data) return <Loader page label="Loading the collection" />;
   const c = data.collection;
   if (c.external) return <ExternalCollection c={c} version={version} onTraded={refresh} />;

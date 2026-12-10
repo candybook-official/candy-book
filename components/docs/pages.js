@@ -512,7 +512,8 @@ function ApiTrading({ L, site }) {
         </li>
       </ol>
       <p>
-        Sweeps and bulk listings return <code>{`{ batch: [{ id, transaction, summary }, ...] }`}</code>: sign and submit each one.
+        Sweeps, bulk listings, the cart (<code>/tx/buy-many</code>), mints (<code>/tx/mint</code>, <code>/tx/mint-sweep</code>) and buy floor (<code>/tx/buy-floor</code>) return{' '}
+        <code>{`{ batch: [{ id, transaction, summary }, ...] }`}</code>: sign and submit each one. Each call prepares up to 10; to get more, call again once those are submitted.
       </p>
       <Note>Trades always act for the wallet of the account that owns the key. To trade from a bot, sign in to Candybook once with that bot&apos;s wallet and make the key there.</Note>
       <h2>Example (Node.js)</h2>

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { short, solscanAccount, useMe } from './client';
 import Loader from './Loader';
+import { LoadError } from './ErrorScreen';
 import Img from './Img';
 import VerifiedIcon from './VerifiedIcon';
 import { NftMarket } from './Market';
@@ -43,7 +44,7 @@ export default function NftView({ address }) {
     return () => clearTimeout(timer);
   }, [address]);
 
-  if (error) return <p className="error">{error}</p>;
+  if (error) return <LoadError error={error} what="NFT" />;
   if (!nft) return <Loader page label="Loading this NFT" />;
   // Third-party NFTs: the collection page may only exist once the marketplace has seen the collection.
   const slug = nft.slug ?? market?.slug ?? null;
