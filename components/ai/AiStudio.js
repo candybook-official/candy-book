@@ -602,7 +602,7 @@ function AiSoon({ data, reload }) {
         <div className="ai-soon-text stack">
           <span className="pill-s ai-soon-pill">Warming up</span>
           <h2 className="ai-soon-title">Fresh models are on the way</h2>
-          <p className="note">The AI Generator is being stocked with new models. Add AI credits now and you&apos;re ready to make art and whole collections the moment it opens.</p>
+          <p className="note">The AI Generator is being stocked with new models. Soon you can go from an idea to a launch-ready collection right here: art, traits, rarity and metadata, packed in the same zip format as a normal upload.</p>
           <CreditsBar balance={data.account.balance} minUsd={data.minTopupUsd} onChanged={reload} />
         </div>
       </div>
