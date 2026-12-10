@@ -92,5 +92,5 @@ export async function proxy(request) {
 export const config = {
   // /api/upload/* streams large files, so it skips the proxy (which would buffer the body) and checks the gate itself.
   // Search-engine and install files (sitemap, robots, manifest, icons) skip it too, so they're always served.
-  matcher: ['/((?!_next/|icon.svg|favicon.ico|apple-icon.png|icons/|manifest.webmanifest|robots.txt|sitemap.xml|api/upload/).*)'],
+  matcher: ['/((?!_next/|icon.svg|favicon.ico|apple-icon.png|icons/|manifest.webmanifest|robots.txt|sitemap.xml|indexnow.txt|api/upload/).*)'],
 };

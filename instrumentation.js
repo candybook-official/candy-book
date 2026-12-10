@@ -22,4 +22,7 @@ export async function register() {
   // AI generator: sends queued runs, collects results, refunds failures, adds paid credits, removes expired files.
   const { ensureAiWorker } = await import('./lib/ai');
   ensureAiWorker();
+  // Price alerts, mint reminders and IndexNow pings for new pages.
+  const { ensureGrowthWorker } = await import('./lib/growth-worker');
+  ensureGrowthWorker();
 }

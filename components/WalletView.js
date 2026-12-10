@@ -12,6 +12,7 @@ import { MyMarket } from './Market';
 import ProfileVerify from './ProfileVerify';
 import { useMe } from './client';
 import Loader from './Loader';
+import { PortfolioCard } from './Growth';
 
 const symbol = runtimeSymbol;
 
@@ -153,6 +154,7 @@ function Signed() {
         <ExportKey address={address} />
       </div>
       <div className="stack">
+        <PortfolioCard />
         <ProfileVerify />
         <MyNfts />
         <MyMarket />

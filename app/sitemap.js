@@ -19,6 +19,7 @@ const STATIC = [
   ['/collections', 'hourly', 0.9],
   ['/market', 'hourly', 0.9],
   ['/raffles', 'hourly', 0.8],
+  ['/upcoming', 'hourly', 0.7],
   ['/ai', 'weekly', 0.7],
   ['/create', 'monthly', 0.6],
   ['/developers', 'monthly', 0.5],

@@ -12,6 +12,7 @@ import Loader from './Loader';
 import Img from './Img';
 import { LoadError } from './ErrorScreen';
 import WatchStar from './WatchStar';
+import { AlertButton, RemindButton, ReportButton } from './Growth';
 
 // Public collection page: details, mint phases (with your eligibility), referral link, your NFTs, marketplace, analytics.
 
@@ -1170,6 +1171,8 @@ function ExternalCollection({ c, version, onTraded }) {
             )}
             <span className="pill-s">{STANDARD_LABEL[c.standard] ?? 'NFT'}</span>
             <WatchStar collectionId={c.id} />
+            <AlertButton c={c} />
+            <ReportButton c={c} />
             {c.claimed ? (
               <span className="pill-s" title="The team behind this collection proved they own it">
                 Claimed by its team
@@ -1257,6 +1260,9 @@ export default function CollectionView({ slug }) {
             <span className="pill-s">{c.royaltyPct}% royalty</span>
             <span className="pill-s">{STANDARD_LABEL[c.standard] ?? 'Metaplex Core'}</span>
             <WatchStar collectionId={c.id} />
+            {c.phase === 'upcoming' && c.status === 'LIVE' && <RemindButton collectionId={c.id} />}
+            <AlertButton c={c} />
+            <ReportButton c={c} />
           </div>
         </div>
       </div>

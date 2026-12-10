@@ -20,7 +20,12 @@ export default function CollectionsPage() {
     <div className="app-page">
       <AppHeader />
       <main className="container">
-        <h1 className="page-title">Collections</h1>
+        <div className="row between wrap gap-s">
+          <h1 className="page-title">Collections</h1>
+          <a className="pill-s watch-star" href="/upcoming">
+            🔔 Upcoming mints
+          </a>
+        </div>
         <CollectionsTabs />
       </main>
       <SiteFooter />

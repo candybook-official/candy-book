@@ -1961,17 +1961,27 @@ a.thumb {
   margin: 0 auto;
   padding: 40px clamp(16px, 4vw, 56px) 28px;
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 2fr) minmax(0, 0.9fr);
   gap: 32px;
 }
 
-/* Footer menu: two columns of four on wide screens */
+/* Tablets and small laptops: the brand on its own row, the menu and Legal side by side under it. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .footer-inner {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+  .footer-brand {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Footer menu: columns of five on wide screens */
 .footer-links {
   display: grid;
-  grid-template-rows: repeat(4, auto);
+  grid-template-rows: repeat(5, auto);
   grid-auto-flow: column;
   grid-auto-columns: max-content;
-  column-gap: 48px;
+  column-gap: 36px;
   row-gap: 10px;
 }
 
@@ -9737,4 +9747,207 @@ a.watch-star {
   .topbar.app:has(.notif) > .nav {
     justify-self: center;
   }
+}
+
+/* ── Price alerts, reminders, reports, portfolio, upcoming mints, share ── */
+.report-btn {
+  gap: 5px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  background: transparent;
+}
+
+.report-btn:hover {
+  color: var(--text);
+}
+
+.report-reason {
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+  cursor: pointer;
+}
+
+.report-reason:has(input:checked) {
+  border-color: var(--accent);
+}
+
+.report-details {
+  margin-top: 4px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.alert-list li {
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.alert-list li.off {
+  opacity: 0.6;
+}
+
+.alert-form {
+  padding-top: 12px;
+  border-top: 2px dashed var(--border);
+}
+
+.remind-btn {
+  gap: 6px;
+  width: 100%;
+}
+
+.remind-btn.on,
+.watch-star.on {
+  background: #FFE27A;
+  color: #3A2140;
+  border-color: var(--outline);
+}
+
+.portfolio-total {
+  align-items: center;
+}
+
+.portfolio .pill-s.up {
+  background: #7FE3C4;
+  color: #3A2140;
+}
+
+.portfolio .pill-s.down {
+  background: #FFC3D9;
+  color: #3A2140;
+}
+
+.up-text {
+  color: #1E9C76;
+}
+
+.down-text {
+  color: #D23B7E;
+}
+
+.portfolio-list {
+  margin: 0;
+}
+
+.portfolio-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.portfolio-pic {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+}
+
+.portfolio-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.portfolio-name,
+.portfolio-value {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.portfolio-name {
+  flex: 1;
+}
+
+.portfolio-name strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.portfolio-value {
+  align-items: flex-end;
+  flex: none;
+}
+
+.upcoming-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: clamp(12px, 1.6vw, 20px);
+}
+
+.upcoming-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: 24px;
+  border: 3px solid var(--outline);
+  background: var(--surface);
+  box-shadow: 0 5px 0 var(--outline);
+  overflow: hidden;
+}
+
+.upcoming-img {
+  position: relative;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  font-size: 48px;
+  border-bottom: 3px solid var(--outline);
+}
+
+.upcoming-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.upcoming-in {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 2px solid var(--outline);
+  background: #FFE27A;
+  color: #3A2140;
+  font-family: Fredoka, system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.upcoming-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px 14px;
+  min-width: 0;
+}
+
+.upcoming-body .note {
+  margin: 0;
+}
+
+.cbc-share {
+  width: 100%;
+  justify-content: center;
+  gap: 8px;
+  background: #3A2140;
+  color: #FFF6EE;
+  border-color: #3A2140;
 }

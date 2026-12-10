@@ -6,6 +6,7 @@ import Loader from './Loader';
 import Img from './Img';
 import VerifiedIcon from './VerifiedIcon';
 import { useApi, useMe, usd } from './client';
+import { AlertButton } from './Growth';
 
 /** Your watchlist: starred collections with their floor, listings and the newest ones for sale. */
 export default function WatchlistView() {
@@ -100,6 +101,9 @@ export default function WatchlistView() {
                 <span className="note small">New today</span>
                 <strong>{c.newToday.toLocaleString()}</strong>
               </div>
+            </div>
+            <div className="row wrap gap-s">
+              <AlertButton c={c} label="Price alerts" />
             </div>
             {c.newest.length > 0 ? (
               <div className="watch-newest">

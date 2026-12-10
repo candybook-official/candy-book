@@ -8,6 +8,8 @@ import FooterMenu from './FooterMenu';
 const MENU = [
   { href: '/', label: 'Explore' },
   { href: '/market', label: 'Marketplace' },
+  { href: '/upcoming', label: 'Upcoming mints' },
+  { href: '/watchlist', label: 'Watchlist', signedIn: true }, // signed-in only
   { href: '/ai', label: 'AI Generator' },
   { href: '/raffles', label: 'Raffles' },
   { href: '/create', label: 'Create' },
@@ -90,7 +92,7 @@ export default function SiteFooter({ base = '' }) {
         </div>
         <nav className="footer-col footer-menu" aria-label="Footer menu">
           <span className="footer-head">Menu</span>
-          {/* desktop: two columns of four; phones: one list */}
+          {/* desktop: columns of five; phones: two columns */}
           <FooterMenu links={menu} base={base} />
         </nav>
         <nav className="footer-col" aria-label="Legal">

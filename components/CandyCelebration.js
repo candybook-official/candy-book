@@ -2,6 +2,23 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+
+/** An X post about the NFT just bought or minted: its page link shows the NFT's picture as the card. */
+function shareUrl(nft, count) {
+  const site = typeof window !== 'undefined' ? window.location.origin : '';
+  const handle = (() => {
+    try {
+      const u = new URL(window.__CB?.xUrl || '');
+      return u.pathname.replace(/^\/+|\/+$/g, '');
+    } catch {
+      return '';
+    }
+  })();
+  const what = count > 1 ? `${nft.name} and ${count - 1} more` : nft.name;
+  const from = nft.collectionName ? ` from ${nft.collectionName}` : '';
+  const text = `Just got ${what}${from} on ${handle ? `@${handle}` : 'Candybook'} 🍬`;
+  return `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(`${site}/nft/${nft.asset}`)}`;
+}
 import { CELEBRATE_EVENT } from './celebrate';
 
 /*
@@ -515,6 +532,14 @@ export default function CandyCelebration() {
               {idx + 1} / {nfts.length}
             </p>
           ))}
+        {nft.asset && (
+          <a className="btn cbc-share" href={shareUrl(nft, nfts.length)} target="_blank" rel="noopener noreferrer">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+            </svg>
+            Share on X
+          </a>
+        )}
         <div className="cbc-actions">
           {nft.asset && (
             <a className="btn ghost grow" href={`/nft/${nft.asset}`}>
