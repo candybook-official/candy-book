@@ -9,5 +9,5 @@ export const GET = route(
     const sp = new URL(request.url).searchParams;
     return { jobs: await listJobs(user, { page: sp.get('page'), ids: sp.get('ids') }) };
   },
-  { scope: 'ai', max: 240 }
+  { scope: 'ai', max: 600 }
 );

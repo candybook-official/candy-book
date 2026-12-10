@@ -74,6 +74,79 @@ function ModelSettings({ project, models, styles, config, setConfig, hide, no })
 
 // ── traits ──
 
+// ── trait rules ──
+
+/**
+ * "If Hat is Crown, never Helmet": rules the picker keeps when it makes the list.
+ * `traits`: [{ t, name, options: [{ v, name }] }] (layer / option ids, or slot keys / option text).
+ */
+function RulesEditor({ traits, rules = [], onChange }) {
+  const usable = traits.filter((t) => t.options.length);
+  const byT = new Map(usable.map((t) => [t.t, t]));
+  const valid = rules.filter((r) => byT.get(r.if.t)?.options.some((o) => o.v === r.if.v) && byT.get(r.with.t)?.options.some((o) => o.v === r.with.v) && r.if.t !== r.with.t);
+  const set = (i, patch) => onChange(valid.map((r, k) => (k === i ? { ...r, ...patch } : r)));
+  const side = (i, key, t) => {
+    const first = byT.get(t)?.options[0]?.v ?? '';
+    set(i, { [key]: { t, v: first } });
+  };
+  const add = () => {
+    const [a, b] = usable;
+    onChange([...valid, { if: { t: a.t, v: a.options[0].v }, then: 'never', with: { t: b.t, v: b.options[0].v } }]);
+  };
+  const pickTrait = (value, onPick, label) => (
+    <select className="input" value={value} onChange={(e) => onPick(e.target.value)} aria-label={label}>
+      {usable.map((t) => (
+        <option key={t.t} value={t.t}>
+          {t.name}
+        </option>
+      ))}
+    </select>
+  );
+  const pickOption = (t, value, onPick, label) => (
+    <select className="input" value={value} onChange={(e) => onPick(e.target.value)} aria-label={label}>
+      {(byT.get(t)?.options ?? []).map((o) => (
+        <option key={o.v} value={o.v}>
+          {o.name.length > 60 ? `${o.name.slice(0, 58)}…` : o.name}
+        </option>
+      ))}
+    </select>
+  );
+  return (
+    <div className="ai-rules stack gap-s">
+      <div>
+        <span className="label">Trait rules (optional)</span>
+        <p className="note small">Keep traits that clash apart (“Crown never with Helmet”) or always pair two (“Pirate hat always with Eye patch”). Used when the list is made.</p>
+      </div>
+      {valid.map((r, i) => (
+        <div key={i} className="ai-rule">
+          <span className="ai-rule-word">If</span>
+          {pickTrait(r.if.t, (t) => side(i, 'if', t), 'Trait')}
+          <span className="ai-rule-word">is</span>
+          {pickOption(r.if.t, r.if.v, (v) => set(i, { if: { ...r.if, v } }), 'Option')}
+          <select className="input ai-rule-then" value={r.then} onChange={(e) => set(i, { then: e.target.value })} aria-label="Rule">
+            <option value="never">never with</option>
+            <option value="always">always with</option>
+          </select>
+          {pickTrait(r.with.t, (t) => side(i, 'with', t), 'Other trait')}
+          {pickOption(r.with.t, r.with.v, (v) => set(i, { with: { ...r.with, v } }), 'Other option')}
+          <button type="button" className="ai-x" onClick={() => onChange(valid.filter((_, k) => k !== i))} aria-label="Remove rule" title="Remove">
+            ✕
+          </button>
+        </div>
+      ))}
+      {usable.length >= 2 ? (
+        valid.length < 50 && (
+          <button type="button" className="btn ghost small ai-self-start" onClick={add}>
+            + Add a rule
+          </button>
+        )
+      ) : (
+        <p className="note small">Rules need at least two traits with options.</p>
+      )}
+    </div>
+  );
+}
+
 /** "Use my image" for one trait option: your own art instead of an AI run. */
 function OwnArt({ onPick }) {
   const upload = useAiUpload();
@@ -262,6 +335,11 @@ function TraitsEditor({ project, config, setConfig, onRedo, write, no }) {
           + Add layer
         </button>
       )}
+      <RulesEditor
+        traits={layers.map((l) => ({ t: l.id, name: l.name || 'Layer', options: l.options.map((o) => ({ v: o.id, name: o.name || 'Option' })) }))}
+        rules={config.rules}
+        onChange={(rules) => setConfig({ ...config, rules })}
+      />
     </div>
   );
 }
@@ -393,6 +471,11 @@ function VariationsEditor({ project, config, setConfig, write, gen, bump, no }) 
           </button>
         </div>
       )}
+      <RulesEditor
+        traits={slots.filter((sl) => used.includes(sl.key)).map((sl) => ({ t: sl.key, name: sl.trait || sl.key, options: sl.options.map((o) => ({ v: o.value, name: o.value })) }))}
+        rules={config.rules}
+        onChange={(rules) => setConfig({ ...config, rules })}
+      />
     </div>
   );
 }
@@ -713,6 +796,49 @@ function ArtPanel({ project, kind, title, hint, models, act, run, write }) {
           Upload
           <input type="file" accept="image/*" hidden onChange={file} />
         </label>
+      </div>
+    </div>
+  );
+}
+
+// ── upscaling ──
+
+function UpscaleBox({ project, act, charge, busy }) {
+  const factors = project.upscaler.factors ?? [];
+  const [factor, setFactor] = useState(factors[0] ?? null);
+  const done = project.counts?.upscaled ?? 0;
+  const made = project.counts?.made ?? 0;
+  const running = project.pending?.upscale ?? 0;
+  async function go() {
+    try {
+      const { estimate: q } = await act({ action: 'upscale-estimate', factor });
+      const ok = await charge({ total: q.total, balance: q.balance, enough: q.enough }, `Upscale ${q.items.toLocaleString('en-US')} NFT${q.items === 1 ? '' : 's'}${q.factor ? ` ${q.factor}×` : ''}`);
+      if (ok) await act({ action: 'upscale', factor });
+    } catch {
+      // shown by act
+    }
+  }
+  return (
+    <div className="ai-upscale">
+      <div className="ai-upscale-text">
+        <b>Upscale (optional)</b>
+        <span className="note small">
+          Sharper, bigger NFTs before you pack them. {running ? `Upscaling ${running.toLocaleString('en-US')}…` : `${done.toLocaleString('en-US')} of ${made.toLocaleString('en-US')} upscaled.`}
+        </span>
+      </div>
+      <div className="ai-upscale-go">
+        {factors.length > 1 && done < made && (
+          <select className="input" value={factor ?? ''} onChange={(e) => setFactor(Number(e.target.value))} aria-label="How much bigger">
+            {factors.map((f) => (
+              <option key={f} value={f}>
+                {f}× bigger
+              </option>
+            ))}
+          </select>
+        )}
+        <button type="button" className="btn ghost" disabled={busy || running > 0 || done >= made} onClick={go}>
+          {done >= made ? 'All upscaled' : done ? `Upscale the other ${(made - done).toLocaleString('en-US')}` : 'Upscale'}
+        </button>
       </div>
     </div>
   );
@@ -1187,12 +1313,15 @@ export default function AiProject({ id }) {
             </p>
             <div className="ai-grid small">
               {items.slice(0, 600).map((it) => (
-                <Tile key={it.idx} url={it.url} pending={it.pending || (rendering && !metaRunning && !it.url)} error={it.error} caption={it.name} onClick={() => setItem(it)} />
+                <Tile key={it.idx} url={it.url} pending={it.pending || (rendering && !metaRunning && !it.url)} error={it.error} caption={it.name} onClick={() => setItem(it)}>
+                  {it.upscaling ? <span className="ai-tile-badge">Upscaling…</span> : it.upscaled ? <span className="ai-tile-badge">HD</span> : null}
+                </Tile>
               ))}
             </div>
             {total > items.length && <p className="note small">Showing the first {items.length}. All {total.toLocaleString('en-US')} go in the zip.</p>}
           </>
         )}
+        {project.upscaler && made > 0 && <UpscaleBox project={project} act={act} charge={charge} busy={busy || rendering} />}
       </div>
 
       <MetaPanel project={project} no={stackNo + 1} act={act} charge={charge} busy={busy} made={made > 0} />

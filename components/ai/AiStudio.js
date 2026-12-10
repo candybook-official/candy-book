@@ -514,6 +514,119 @@ function HistoryTab() {
   );
 }
 
+// ── before any model is switched on ──
+
+const SOON = [
+  { title: 'Art from a prompt', text: 'Describe it and get artwork from top image models.', icon: 'wand' },
+  { title: 'A whole collection', text: 'Trait layers or prompt lists, stacked into every NFT with exact rarity.', icon: 'stack' },
+  { title: 'From your images', text: 'Turn a few of your own images into a full collection in your style.', icon: 'image' },
+  { title: 'Metadata written for you', text: 'Names, descriptions and traits for every NFT, ready to launch.', icon: 'pen' },
+];
+
+function SoonIcon({ name }) {
+  const p = { fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round' };
+  return (
+    <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+      {name === 'wand' && (
+        <>
+          <path d="M4 20 15 9" {...p} />
+          <path d="M15 4v3M18.5 5.5l-2 2M20 9h-3" {...p} />
+        </>
+      )}
+      {name === 'stack' && (
+        <>
+          <path d="M12 3 3 8l9 5 9-5-9-5Z" {...p} />
+          <path d="m3 13 9 5 9-5M3 17.5l9 5 9-5" {...p} />
+        </>
+      )}
+      {name === 'image' && (
+        <>
+          <rect x="3" y="4" width="18" height="16" rx="3" {...p} />
+          <circle cx="9" cy="10" r="2" {...p} />
+          <path d="m21 16-5-5-9 9" {...p} />
+        </>
+      )}
+      {name === 'pen' && (
+        <>
+          <path d="M4 20h4L19 9l-4-4L4 16v4Z" {...p} />
+          <path d="m13.5 6.5 4 4" {...p} />
+        </>
+      )}
+    </svg>
+  );
+}
+
+/** A candy machine still filling up. */
+function SoonArt() {
+  const o = 'var(--outline, #3A2140)';
+  const candies = [
+    [70, 70, '#FF8FC2'],
+    [96, 58, '#7FE3C4'],
+    [122, 72, '#FFE27A'],
+    [82, 96, '#B9A6FF'],
+    [110, 98, '#FF8FC2'],
+    [136, 96, '#7FE3C4'],
+    [64, 118, '#FFE27A'],
+    [92, 122, '#7FE3C4'],
+    [120, 124, '#B9A6FF'],
+    [146, 118, '#FF8FC2'],
+  ];
+  return (
+    <svg className="ai-soon-art" viewBox="0 0 210 250" aria-hidden="true">
+      <path d="M180 22 Q182 34 194 36 Q182 38 180 50 Q178 38 166 36 Q178 34 180 22 Z" fill="#FFE27A" stroke={o} strokeWidth="3" strokeLinejoin="round" />
+      <path d="M26 150 Q27 158 35 159 Q27 160 26 168 Q25 160 17 159 Q25 158 26 150 Z" fill="#B9A6FF" stroke={o} strokeWidth="3" strokeLinejoin="round" />
+      <rect x="96" y="8" width="18" height="14" rx="4" fill="#FF8FC2" stroke={o} strokeWidth="4" />
+      <circle cx="105" cy="92" r="72" fill="#FFF6FB" stroke={o} strokeWidth="5" />
+      <clipPath id="ai-soon-globe">
+        <circle cx="105" cy="92" r="66" />
+      </clipPath>
+      <g clipPath="url(#ai-soon-globe)">
+        {candies.map(([x, y, c], i) => (
+          <circle key={i} className="ai-soon-candy" style={{ animationDelay: `${i * 0.18}s` }} cx={x} cy={y + 20} r="13" fill={c} stroke={o} strokeWidth="3.5" />
+        ))}
+      </g>
+      <path d="M62 52 Q78 32 104 28" fill="none" stroke="#fff" strokeWidth="9" strokeLinecap="round" opacity=".9" />
+      <path d="M48 160 H162 L176 236 H34 Z" fill="#FF8FC2" stroke={o} strokeWidth="5" strokeLinejoin="round" />
+      <rect x="76" y="182" width="58" height="34" rx="12" fill="#fff" stroke={o} strokeWidth="4" />
+      <circle cx="105" cy="199" r="8" fill="#FFE27A" stroke={o} strokeWidth="3.5" />
+      <rect x="26" y="232" width="158" height="12" rx="6" fill="#B9A6FF" stroke={o} strokeWidth="4" />
+    </svg>
+  );
+}
+
+function AiSoon({ data, reload }) {
+  return (
+    <div className="stack ai-page ai-soon">
+      <div className="card ai-soon-hero">
+        <SoonArt />
+        <div className="ai-soon-text stack">
+          <span className="pill-s ai-soon-pill">Warming up</span>
+          <h2 className="ai-soon-title">Fresh models are on the way</h2>
+          <p className="note">The AI Generator is being stocked with new models. Add AI credits now and you&apos;re ready to make art and whole collections the moment it opens.</p>
+          <CreditsBar balance={data.account.balance} minUsd={data.minTopupUsd} onChanged={reload} />
+        </div>
+      </div>
+      <div className="ai-soon-grid">
+        {SOON.map((f) => (
+          <div key={f.title} className="card ai-soon-card">
+            <span className="ai-soon-icon">
+              <SoonIcon name={f.icon} />
+            </span>
+            <b>{f.title}</b>
+            <p className="note small">{f.text}</p>
+          </div>
+        ))}
+      </div>
+      <div className="ai-soon-more">
+        <span className="note">Meanwhile, launch a collection you already have.</span>
+        <a className="btn ghost small" href="/create">
+          Launch a collection
+        </a>
+      </div>
+    </div>
+  );
+}
+
 export default function AiStudio() {
   const me = useMe();
   const api = useApi();
@@ -542,6 +655,8 @@ export default function AiStudio() {
   if (!me.authenticated) return <SignInCard title="Sign in to use the AI Generator" text="Make art, build a whole NFT collection and launch it on Candybook." />;
   if (error && !data) return <p className="error">{error}</p>;
   if (!data) return <Loader page label="Opening the AI Generator" />;
+  // Nothing to use yet: no tabs, just your credits and what's coming.
+  if (!data.available || !data.models.length) return <AiSoon data={data} reload={load} />;
 
   return (
     <div className="stack ai-page">
@@ -555,7 +670,6 @@ export default function AiStudio() {
         </div>
         <CreditsBar balance={data.account.balance} minUsd={data.minTopupUsd} onChanged={load} />
       </div>
-      {!data.available && <p className="warn">The AI Generator is getting ready. Check back soon.</p>}
       {tab === 'create' && <CreateTab data={data} reload={load} onCollections={() => pickTab('collections')} />}
       {tab === 'collections' && <CollectionsTab />}
       {tab === 'styles' && <StylesTab />}

@@ -1,6 +1,6 @@
 import { route } from '../../../../../../lib/api';
 import { AiError } from '../../../../../../lib/ai/errors';
-import { addItems, art, attach, buildZip, estimate, generate, metaEstimate, moveItem, planItems, rarity, removeItem, render, setItem, startMeta } from '../../../../../../lib/ai/projects';
+import { addItems, art, attach, buildZip, estimate, generate, metaEstimate, moveItem, planItems, rarity, removeItem, render, setItem, startMeta, upscale, upscaleEstimate } from '../../../../../../lib/ai/projects';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,6 +13,7 @@ export const dynamic = 'force-dynamic';
  *   item { idx, name?, description?, attributes?, prompt? } / remove { idx } / move { from, to }
  *   meta-estimate / meta { names, descriptions, traits, overwrite }   the AI writer fills in NFT metadata
  *   rarity                          how often each trait shows up
+ *   upscale-estimate / upscale { factor? }   sharper, bigger NFTs before packing
  *   art { kind, source, ... }       cover, banner, hidden image
  *   zip                             build the download
  *   attach { collectionId }         put the zip on a new collection
@@ -46,6 +47,10 @@ export const POST = route(
         return { estimate: await metaEstimate(user, id, b) };
       case 'meta':
         return { project: await startMeta(user, id, b) };
+      case 'upscale-estimate':
+        return { estimate: await upscaleEstimate(user, id, b) };
+      case 'upscale':
+        return upscale(user, id, b);
       case 'rarity':
         return { rarity: await rarity(user, id) };
       case 'zip':
@@ -56,5 +61,5 @@ export const POST = route(
         throw new AiError('Bad request');
     }
   },
-  { scope: 'ai-edit', max: 120 }
+  { scope: 'ai-edit', max: 600 }
 );

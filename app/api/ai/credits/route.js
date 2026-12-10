@@ -11,5 +11,5 @@ export const GET = route(
     ledger: await ledger(user.id, new URL(request.url).searchParams.get('page')),
     minTopupUsd: (await getSettings()).aiMinTopupUsd,
   }),
-  { scope: 'ai', max: 120 }
+  { scope: 'ai', max: 600 }
 );

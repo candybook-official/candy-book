@@ -125,6 +125,10 @@ export default function AiAdmin() {
             <input className="input mono" value={form.cutoutModel} onChange={(e) => setForm({ ...form, cutoutModel: e.target.value.trim() })} placeholder="e.g. fal-ai/birefnet (empty: key out a green background for free)" />
           </label>
           <label className="field">
+            <span className="label">Upscale model (the optional “Upscale” step for collections; empty: no upscaling)</span>
+            <input className="input mono" value={form.upscaleModel ?? ''} onChange={(e) => setForm({ ...form, upscaleModel: e.target.value.trim() })} placeholder="e.g. fal-ai/esrgan" />
+          </label>
+          <label className="field">
             <span className="label">Style trainer (empty: the first trainer switched on)</span>
             <input className="input mono" value={form.trainerModel} onChange={(e) => setForm({ ...form, trainerModel: e.target.value.trim() })} placeholder="e.g. fal-ai/flux-lora-fast-training" />
           </label>
