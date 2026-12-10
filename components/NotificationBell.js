@@ -23,7 +23,7 @@ function ago(at) {
   return new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
-const ICON = { sold: '💸', offer: '🤝', accepted: '🎉', won: '🏆', minted: '🍬' };
+const ICON = { sold: '💸', offer: '🤝', accepted: '🎉', won: '🏆', minted: '🍬', bid: '🔨', outbid: '⚡', auction: '🔨' };
 
 export default function NotificationBell() {
   const me = useMe();

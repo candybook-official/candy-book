@@ -6,6 +6,7 @@ import Pager from './Pager';
 import Loader from './Loader';
 import Img from './Img';
 import { celebrate } from './celebrate';
+import { AuctionBox, AuctionStrip, MyAuctions } from './Auctions';
 
 // The Candybook marketplace: listings, offers and sales, on collection pages, NFT pages and the wallet.
 
@@ -27,7 +28,7 @@ function PriceField({ value, onChange, label, note }) {
 }
 
 /** Pick one of your NFTs from a collection (in your wallet, or listed by you) to sell into a collection offer. */
-function NftPicker({ c, picked, onPick }) {
+function NftPicker({ c, picked, onPick, traits = null }) {
   const api = useApi();
   const [list, setList] = useState(null);
   const [error, setError] = useState('');
@@ -35,13 +36,16 @@ function NftPicker({ c, picked, onPick }) {
     Promise.all([api(`/api/my-nfts?collection=${c.collectionAddress}`), api('/api/market/mine')])
       .then(([w, m]) => {
         const listed = m.listings.filter((l) => l.slug === c.slug).map((l) => ({ id: l.asset, name: l.name, image: l.image, listed: true }));
-        setList([...w.nfts.map((n) => ({ id: n.id, name: n.name, image: n.image })), ...listed]);
+        // A trait offer: only NFTs with those traits (listed ones are checked when you accept).
+        const fits = (n) => !traits || Object.entries(traits).every(([t, vs]) => (n.attributes ?? []).some((a) => a.trait_type === t && vs.includes(String(a.value))));
+        setList([...w.nfts.filter(fits).map((n) => ({ id: n.id, name: n.name, image: n.image })), ...listed]);
       })
       .catch((e) => setError(e.message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, c.collectionAddress, c.slug]);
   if (error) return <p className="error">{error}</p>;
   if (!list) return <Loader small label="Loading your NFTs" />;
-  if (!list.length) return <p className="note">You don&apos;t hold any NFTs from this collection.</p>;
+  if (!list.length) return <p className="note">{traits ? "You don't hold an NFT with these traits." : "You don't hold any NFTs from this collection."}</p>;
   return (
     <div className="thumbs pick-grid">
       {list.map((n) => (
@@ -57,6 +61,80 @@ function NftPicker({ c, picked, onPick }) {
   );
 }
 
+/** "Background: Gold or Pink" chips for a trait offer. */
+export function TraitChips({ traits }) {
+  if (!traits) return null;
+  return (
+    <span className="trait-chips">
+      {Object.entries(traits).map(([t, vs]) => (
+        <span key={t} className="pill-s trait-chip">
+          {t}: {vs.join(' or ')}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** Optional traits for a collection offer: pick values from a list; values of one type are "any of". */
+function TraitPick({ traits, picked, onChange }) {
+  const add = (raw) => {
+    const at = raw.indexOf('\u0000');
+    if (at < 0) return;
+    const t = raw.slice(0, at);
+    const v = raw.slice(at + 1);
+    const cur = picked[t] ?? [];
+    if (cur.includes(v) || (!picked[t] && Object.keys(picked).length >= 5)) return;
+    onChange({ ...picked, [t]: [...cur, v] });
+  };
+  const drop = (t, v) => {
+    const left = (picked[t] ?? []).filter((x) => x !== v);
+    const next = { ...picked };
+    if (left.length) next[t] = left;
+    else delete next[t];
+    onChange(next);
+  };
+  return (
+    <div className="field">
+      <span className="label">Only NFTs with these traits (optional)</span>
+      <select className="input" value="" onChange={(e) => add(e.target.value)} aria-label="Add a trait">
+        <option value="">Any NFT in the collection</option>
+        {traits.map((g) => (
+          <optgroup key={g.trait} label={g.trait}>
+            {g.values.map((v) => (
+              <option key={v.value} value={`${g.trait}\u0000${v.value}`} disabled={(picked[g.trait] ?? []).includes(v.value)}>
+                {v.value} ({v.total})
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+      {Object.keys(picked).length > 0 && (
+        <span className="trait-chips">
+          {Object.entries(picked).flatMap(([t, vs]) =>
+            vs.map((v) => (
+              <button key={`${t}:${v}`} type="button" className="pill-s trait-chip on" onClick={() => drop(t, v)} aria-label={`Remove ${t}: ${v}`}>
+                {t}: {v} ✕
+              </button>
+            ))
+          )}
+        </span>
+      )}
+      <span className="note small">
+        {Object.keys(picked).length ? 'Holders can accept only with an NFT that has these (two values of one trait: either one).' : 'Leave it empty for any NFT in the collection.'}
+      </span>
+    </div>
+  );
+}
+
+const HOURS = [
+  [1, '1 hour'],
+  [6, '6 hours'],
+  [12, '12 hours'],
+  [24, '1 day'],
+  [72, '3 days'],
+  [168, '7 days'],
+];
+
 /**
  * One marketplace transaction in a popup. `job`: { title, body, actionLabel, doneText, ask?, pick?, prepareUrl?, submitUrl? }.
  * `ask` asks for a USD price first ({ label, note, initial, cta }); `pick` asks which NFT to sell ({ c }).
@@ -69,6 +147,8 @@ export function MarketModal({ job, onClose }) {
   const [days, setDays] = useState(7);
   const [qty, setQty] = useState('1');
   const [qtyOver, setQtyOver] = useState(false);
+  const [hours, setHours] = useState(24);
+  const [traits, setTraits] = useState({});
   const started = useRef(false);
   const needsInput = Boolean(job.ask || job.pick);
   useEffect(() => {
@@ -95,10 +175,26 @@ export function MarketModal({ job, onClose }) {
               ...(job.ask ? { usd: price } : {}),
               ...(job.pick ? { asset } : {}),
               ...(job.ask?.offer ? { days, quantity: job.ask.quantity ? Number(qty) || 1 : 1 } : {}),
+              ...(job.ask?.auction ? { hours } : {}),
+              ...(job.ask?.traits && Object.keys(traits).length ? { traits } : {}),
             });
         }}
       >
         {job.ask && <PriceField value={price} onChange={setPrice} label={job.ask.label} note={job.ask.note} />}
+        {job.ask?.traits?.length > 0 && <TraitPick traits={job.ask.traits} picked={traits} onChange={setTraits} />}
+        {job.ask?.auction && (
+          <div className="field">
+            <span className="label">Auction length</span>
+            <div className="hour-grid" role="radiogroup" aria-label="Auction length">
+              {HOURS.map(([h, label]) => (
+                <button key={h} type="button" role="radio" aria-checked={hours === h} className={`btn small-btn ${hours === h ? 'primary' : 'ghost'}`} onClick={() => setHours(h)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <span className="note small">A bid in the last 5 minutes adds 5 more, so nobody can snipe it.</span>
+          </div>
+        )}
         {job.ask?.quantity && (
           <label className="field">
             <span className="label">How many NFTs</span>
@@ -114,6 +210,7 @@ export function MarketModal({ job, onClose }) {
               }}
             />
             {qtyOver && <span className="note small">That&apos;s as many as this collection has.</span>}
+            {Object.keys(traits).length > 0 && <span className="note small">If fewer NFTs have these traits, we&apos;ll tell you before anything is signed.</span>}
             <span className="note small">Each holder who accepts sells you one, until you have this many. We lock the offer {Number(qty) > 1 ? `× ${Number(qty)}` : ''} plus the fee.</span>
           </label>
         )}
@@ -130,7 +227,7 @@ export function MarketModal({ job, onClose }) {
             <span className="note small">Whatever isn&apos;t accepted by then comes back to your wallet automatically.</span>
           </div>
         )}
-        {job.pick && <NftPicker c={job.pick.c} picked={asset} onPick={setAsset} />}
+        {job.pick && <NftPicker c={job.pick.c} traits={job.pick.traits} picked={asset} onPick={setAsset} />}
         {flow.error && <p className="error">{flow.error}</p>}
         <div className="row">
           <button type="button" className="btn ghost grow" onClick={close}>
@@ -488,11 +585,12 @@ export const jobs = {
     actionLabel: 'Make offer',
     doneText: 'Offer made! You can cancel it any time.',
   }),
-  offerCollection: (c) => ({
+  offerCollection: (c, traits = null) => ({
     title: `Offer on ${c.name}`,
     body: { action: 'offer', collectionId: c.id },
     // quantity: the most it can ask for (the collection's size; unknown for some third-party ones)
-    ask: { label: 'Your offer per NFT in USD', note: `Any holder can accept with any NFT from ${c.name}.`, cta: 'Continue', offer: true, quantity: Number(c.supply) > 0 ? Number(c.supply) : 1_000_000 },
+    // traits: the collection's traits, to make it a trait offer (Candybook collections only)
+    ask: { label: 'Your offer per NFT in USD', note: `Any holder can accept with an NFT from ${c.name}.`, cta: 'Continue', offer: true, quantity: Number(c.supply) > 0 ? Number(c.supply) : 1_000_000, traits: traits?.length ? traits : null },
     actionLabel: 'Make offer',
     doneText: 'Offer made! You can cancel it any time.',
   }),
@@ -553,7 +651,32 @@ export const jobs = {
     doneText: "Listed! They're on the marketplace now.",
   }),
   accept: (o, asset) => ({ title: 'Accept this offer', body: { action: 'accept', offerId: o.id, asset }, actionLabel: 'Accept', doneText: 'Sold! The payment is in your wallet.' }),
-  acceptPick: (o, c) => ({ title: 'Accept this offer', body: { action: 'accept', offerId: o.id }, pick: { c }, ask: null, actionLabel: 'Accept', doneText: 'Sold! The payment is in your wallet.' }),
+  acceptPick: (o, c) => ({ title: 'Accept this offer', body: { action: 'accept', offerId: o.id }, pick: { c, traits: o.traits ?? null }, ask: null, actionLabel: 'Accept', doneText: 'Sold! The payment is in your wallet.' }),
+  auction: (n, royaltyPct) => ({
+    title: `Auction ${n.name || 'your NFT'}`,
+    body: { action: 'auction', asset: n.id ?? n.asset },
+    ask: {
+      label: 'Starting price in USD',
+      note: `Bids are paid in $${symbol}. The highest bid when it ends wins.${royaltyPct ? ` ${royaltyPct}% goes to the creator as royalty.` : ''} You pay 0.01 SOL toward finishing it (back if you cancel).`,
+      cta: 'Continue',
+      auction: true,
+    },
+    actionLabel: 'Start auction',
+    doneText: 'Your auction is live!',
+  }),
+  bid: (a, name) => ({
+    title: `Bid on ${name || 'this NFT'}`,
+    body: { action: 'bid', auctionId: a.id },
+    ask: {
+      label: 'Your bid in USD',
+      initial: a.minNextUsd.toFixed(2),
+      note: `At least ${usd(a.minNextUsd)}. We lock it in $${symbol} (plus the fee). If you're outbid it comes back to your wallet automatically.`,
+      cta: 'Continue',
+    },
+    actionLabel: 'Place bid',
+    doneText: "Bid placed! We'll tell you if someone outbids you.",
+  }),
+  cancelAuction: (a) => ({ title: 'Cancel your auction', body: { action: 'cancel_auction', auctionId: a.id }, actionLabel: 'Cancel auction', doneText: "Auction cancelled. It's back in your wallet." }),
   poolBuy: (c, asset, name) => ({ title: `Buy ${name || 'NFT'} from the pool`, body: { collectionId: c, action: 'buy', asset }, prepareUrl: '/api/pool/prepare', submitUrl: '/api/pool/submit', actionLabel: 'Buy', doneText: "Bought! It's in your wallet." }),
   poolSell: (c, asset, name) => ({ title: `Sell ${name || 'NFT'} to the pool`, body: { collectionId: c, action: 'sell', asset }, prepareUrl: '/api/pool/prepare', submitUrl: '/api/pool/submit', actionLabel: 'Sell', doneText: 'Sold! The payout is in your wallet.' }),
 };
@@ -567,6 +690,7 @@ function OfferRow({ o, children }) {
         </strong>{' '}
         <span className="note small">≈ {usd(o.usdNow)}</span>
         {o.quantity > 1 && <span className="pill-s offer-qty">{o.left} of {o.quantity} left</span>}
+        <TraitChips traits={o.traits} />
         <span className="note small block">
           by{' '}
           <a className="mono" href={solscanAccount(o.wallet)} target="_blank" rel="noopener noreferrer">
@@ -1357,7 +1481,7 @@ export function CollectionMarket({ c, version, onTraded, refCode }) {
               </button>
             )}
             {!(me.wallet && me.wallet === c.creator) && (
-              <button type="button" className="btn ghost small-btn" onClick={() => need(() => setJob(jobs.offerCollection(c)))}>
+              <button type="button" className="btn ghost small-btn" onClick={() => need(() => setJob(jobs.offerCollection(c, data.traits)))}>
                 Make a collection offer
               </button>
             )}
@@ -1387,12 +1511,14 @@ export function CollectionMarket({ c, version, onTraded, refCode }) {
 
       <MarketChart slug={c.slug} version={`${version}-${tick}`} />
 
+      <AuctionStrip collectionId={c.id} title="Live auctions" version={`${version}-${tick}`} />
+
       {!data.listed && <p className="note">Nothing listed yet. Holders can list from their NFTs above or from the NFT&apos;s page.</p>}
 
       {data.offers.length > 0 && (
         <div className="card stack">
           <h3 className="section-title">Collection offers</h3>
-          <p className="note small">For any NFT in this collection. Holders can accept with any one they own.</p>
+          <p className="note small">For any NFT in this collection, or only ones with certain traits. Holders accept with one they own.</p>
           <ul className="list">
             {offers.rows.map((o) => (
               <OfferRow key={o.id} o={o}>
@@ -1463,6 +1589,21 @@ export function NftMarket({ address, name, m, onChanged }) {
   };
   const need = (fn) => (me.authenticated ? fn() : me.login());
   const owner = m.mine;
+  if (m.auction) {
+    return (
+      <div className="card stack nft-market">
+        <AuctionBox a={m.auction} name={name} onBid={() => need(() => setJob(jobs.bid(m.auction, name)))} onCancel={() => setJob(jobs.cancelAuction(m.auction))} />
+        {m.rarity && (
+          <p className="row gap-s">
+            <span className="rank-badge inline">#{m.rarity.rank}</span>
+            <span className="note small">Rarity rank {m.rarity.rank.toLocaleString()} of {m.rarity.of.toLocaleString()} (1 is the rarest)</span>
+          </p>
+        )}
+        {m.royaltyPct > 0 && <p className="note small">{m.royaltyPct}% of every sale goes to the creator.</p>}
+        {job && <MarketModal job={job} onClose={after} />}
+      </div>
+    );
+  }
   return (
     <div className="card stack nft-market">
       {m.poolSale ? (
@@ -1508,6 +1649,9 @@ export function NftMarket({ address, name, m, onChanged }) {
                   Sell to pool {usd(m.pool.sellNetUsd)}
                 </button>
               ) : null}
+              <button type="button" className="btn ghost" onClick={() => setJob(jobs.auction({ id: address, name }, m.royaltyPct))}>
+                Start an auction
+              </button>
               <button type="button" className="btn primary" onClick={() => setJob(jobs.list({ id: address, name }, m.royaltyPct))}>
                 List for sale
               </button>
@@ -1609,7 +1753,7 @@ export function MyMarket() {
   if (!me.authenticated) return null;
   if (error) return <p className="error">{error}</p>;
   const received = data?.received ?? [];
-  if (!data || (!data.listings.length && !data.offers.length && !received.length)) return null;
+  if (!data || (!data.listings.length && !data.offers.length && !received.length && !data.auctions?.length && !data.bids?.length)) return null;
   const after = (changed) => {
     setJob(null);
     setEdit(null);
@@ -1634,10 +1778,12 @@ export function MyMarket() {
                       <a href={`/nft/${o.asset}`}>For {o.nftName || short(o.asset)}</a>
                     ) : (
                       <a href={`/c/${o.slug}`}>
-                        Any {o.collectionName}
+                        {o.traits ? '' : 'Any '}
+                        {o.collectionName}
                         {o.left > 1 ? ` · wants ${o.left}` : ''}
                       </a>
                     )}
+                    <TraitChips traits={o.traits} />
                     {o.expiresAt ? ` · ${endsIn(o.expiresAt)}` : ''}
                   </span>
                 </span>
@@ -1692,8 +1838,9 @@ export function MyMarket() {
                     {o.asset ? (
                       <a href={`/nft/${o.asset}`}>{o.nftName || short(o.asset)}</a>
                     ) : (
-                      <a href={`/c/${o.slug}`}>{o.quantity > 1 ? `${o.left} of ${o.quantity} from` : 'Any'} {o.collectionName}</a>
+                      <a href={`/c/${o.slug}`}>{o.quantity > 1 ? `${o.left} of ${o.quantity} from` : o.traits ? 'From' : 'Any'} {o.collectionName}</a>
                     )}
+                    <TraitChips traits={o.traits} />
                     {o.expiresAt ? ` · ${endsIn(o.expiresAt)}` : ''}
                   </span>
                 </span>
@@ -1705,6 +1852,7 @@ export function MyMarket() {
           </ul>
         </>
       )}
+      <MyAuctions auctions={data.auctions ?? []} bids={data.bids ?? []} />
       {job && <MarketModal job={job} onClose={after} />}
       {edit && <PriceEdit listing={edit} onClose={after} />}
     </section>

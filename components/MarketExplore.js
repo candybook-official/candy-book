@@ -6,7 +6,8 @@ import Pager from './Pager';
 import Loader from './Loader';
 import Img from './Img';
 import VerifiedIcon from './VerifiedIcon';
-import { BatchModal, MarketModal, jobs } from './Market';
+import { BatchModal, MarketModal, TraitChips, jobs } from './Market';
+import { AuctionStrip } from './Auctions';
 
 // The marketplace page: totals; the newest holder listings, pool NFTs for sale and top offers (each a
 // page at a time); collections with something for sale (ranked by floor, top offer, listed, volume);
@@ -85,6 +86,7 @@ export default function MarketExplore() {
         </div>
       </div>
 
+      <AuctionStrip title="Live auctions" version={tick} />
       <FeedBlock kind="listings" title="Newest listings" version={tick} onJob={setJob} />
       <FeedBlock kind="pool" title="For sale in the pools" version={tick} onJob={setJob} />
       <FeedBlock kind="offers" title="Top offers" version={tick} onJob={setJob} />
@@ -213,13 +215,14 @@ function FeedBlock({ kind, title, version, onJob }) {
                   {usd(o.usdNow)} <span className="note small">({o.tokens})</span>
                 </strong>
                 <span className="note small block">
-                  {o.asset ? <a href={`/nft/${o.asset}`}>For {o.nftName || short(o.asset)}</a> : <a href={`/c/${o.slug}#market`}>Any NFT</a>} ·{' '}
+                  {o.asset ? <a href={`/nft/${o.asset}`}>For {o.nftName || short(o.asset)}</a> : <a href={`/c/${o.slug}#market`}>{o.traits ? 'NFTs with traits' : 'Any NFT'}</a>} ·{' '}
                   <a href={`/c/${o.slug}#market`}>
                     {o.collectionName}
                     {o.verified && <VerifiedIcon size={12} />}
                   </a>
                   {o.left > 1 ? ` · wants ${o.left}` : ''} · by <Wallet a={o.wallet} />
                 </span>
+                <TraitChips traits={o.traits} />
               </span>
               {o.mine ? (
                 <button type="button" className="btn ghost small-btn" disabled={o.busy} onClick={() => onJob(jobs.cancelOffer(o))}>
@@ -274,7 +277,7 @@ function FeedBlock({ kind, title, version, onJob }) {
   );
 }
 
-const KIND_CLASS = { buy: 'sale', accept: 'sale', list: 'list', offer: 'offer', delist: 'cancel', cancel_offer: 'cancel' };
+const KIND_CLASS = { buy: 'sale', accept: 'sale', list: 'list', offer: 'offer', delist: 'cancel', cancel_offer: 'cancel', auction: 'list', bid: 'offer', cancel_auction: 'cancel' };
 
 function Wallet({ a }) {
   if (!a) return <span className="note">—</span>;
