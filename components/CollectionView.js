@@ -88,7 +88,7 @@ function MintPanel({ c, pool, onMinted, picked, onUnpick }) {
   // Several at once: random mints (or a random pick where buyers pick), as many as are left (and your
   // wallet limit allows). Big runs are prepared 10 at a time as you approve them.
   const canMany = !(pickMode && picked);
-  const maxFor = (e) => Math.max(1, Math.min(10_000, c.supply - c.minted, e?.limit ? Math.max(1, e.limit - e.minted) : Infinity));
+  const maxFor = (e) => Math.max(1, Math.min(c.supply - c.minted, e?.limit ? Math.max(1, e.limit - e.minted) : Infinity));
   const stepUsd = pool ? (pool.startUsd * pool.stepPct) / 100 : 0;
   const estimate = (p, n) => (pool ? n * pool.buyUsd + stepUsd * ((n * (n - 1)) / 2) : n * (p.priceUsd || 0));
 
@@ -198,7 +198,7 @@ function MintPanel({ c, pool, onMinted, picked, onUnpick }) {
                               inputMode="numeric"
                               value={Math.min(qty, maxFor(e))}
                               onChange={(ev) => {
-                                const n = Number(ev.target.value.replace(/[^0-9]/g, '').slice(0, 5)) || 1;
+                                const n = Number(ev.target.value.replace(/[^0-9]/g, '').slice(0, 7)) || 1;
                                 setOver(n > maxFor(e));
                                 setQty(Math.max(1, Math.min(maxFor(e), n)));
                               }}

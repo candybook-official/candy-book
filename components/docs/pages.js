@@ -354,7 +354,7 @@ function Marketplace() {
           <strong>On one NFT</strong>: the owner can accept.
         </li>
         <li>
-          <strong>On a collection</strong>: any holder can accept with any NFT from it. Ask for up to 20 NFTs; each holder who accepts sells you one.
+          <strong>On a collection</strong>: any holder can accept with any NFT from it. Ask for as many NFTs as you like (up to the collection size); each holder who accepts sells you one.
         </li>
         <li>Your offer plus the fee is locked until it&apos;s accepted, you cancel, or it ends (after 1, 7 or 30 days). Whatever is left comes back automatically.</li>
         <li>Holders see offers they can accept under &quot;Offers for you&quot; on the Wallet page, and on the collection and NFT pages.</li>

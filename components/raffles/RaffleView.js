@@ -95,7 +95,7 @@ function BuyBox({ r, onDone }) {
   const [n, setN] = useState(1);
   const [open, setOpen] = useState(false);
   const left = r.maxTickets - r.sold;
-  const cap = Math.max(1, Math.min(left, 500, r.maxPerWallet != null ? r.maxPerWallet - (r.me?.tickets ?? 0) : Infinity));
+  const cap = Math.max(1, Math.min(left, r.maxPerWallet != null ? r.maxPerWallet - (r.me?.tickets ?? 0) : Infinity));
   const flow = useTxFlow(me.wallet, { prepareUrl: '/api/raffles/prepare', prepareBody: { action: 'buy', raffleId: r.id, count: n }, submitUrl: '/api/raffles/submit' });
   if (!me.authenticated) {
     return (

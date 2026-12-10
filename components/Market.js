@@ -68,6 +68,7 @@ export function MarketModal({ job, onClose }) {
   const [asset, setAsset] = useState(null);
   const [days, setDays] = useState(7);
   const [qty, setQty] = useState('1');
+  const [qtyOver, setQtyOver] = useState(false);
   const started = useRef(false);
   const needsInput = Boolean(job.ask || job.pick);
   useEffect(() => {
@@ -82,7 +83,7 @@ export function MarketModal({ job, onClose }) {
   let body;
   if (flow.stage === 'idle' && flow.busy) body = <Loader small label="Getting the transaction ready" />;
   else if (flow.stage === 'idle' && needsInput) {
-    const ready = job.pick ? Boolean(asset) : Number(price) > 0 && (!job.ask?.quantity || (Number(qty) >= 1 && Number(qty) <= 20));
+    const ready = job.pick ? Boolean(asset) : Number(price) > 0 && (!job.ask?.quantity || Number(qty) >= 1);
     body = (
       <form
         className="stack"
@@ -100,8 +101,19 @@ export function MarketModal({ job, onClose }) {
         {job.ask && <PriceField value={price} onChange={setPrice} label={job.ask.label} note={job.ask.note} />}
         {job.ask?.quantity && (
           <label className="field">
-            <span className="label">How many NFTs (up to 20)</span>
-            <input className="input" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value.replace(/[^0-9]/g, '').slice(0, 2))} />
+            <span className="label">How many NFTs</span>
+            <input
+              className="input"
+              inputMode="numeric"
+              value={qty}
+              onChange={(e) => {
+                const raw = e.target.value.replace(/[^0-9]/g, '').slice(0, 7);
+                const most = Number(job.ask.quantity) || 1_000_000;
+                setQtyOver(Number(raw) > most);
+                setQty(raw && Number(raw) > most ? String(most) : raw);
+              }}
+            />
+            {qtyOver && <span className="note small">That&apos;s as many as this collection has.</span>}
             <span className="note small">Each holder who accepts sells you one, until you have this many. We lock the offer {Number(qty) > 1 ? `× ${Number(qty)}` : ''} plus the fee.</span>
           </label>
         )}
@@ -474,7 +486,8 @@ export const jobs = {
   offerCollection: (c) => ({
     title: `Offer on ${c.name}`,
     body: { action: 'offer', collectionId: c.id },
-    ask: { label: 'Your offer per NFT in USD', note: `Any holder can accept with any NFT from ${c.name}.`, cta: 'Continue', offer: true, quantity: true },
+    // quantity: the most it can ask for (the collection's size; unknown for some third-party ones)
+    ask: { label: 'Your offer per NFT in USD', note: `Any holder can accept with any NFT from ${c.name}.`, cta: 'Continue', offer: true, quantity: Number(c.supply) > 0 ? Number(c.supply) : 1_000_000 },
     actionLabel: 'Make offer',
     doneText: 'Offer made! You can cancel it any time.',
   }),
@@ -799,7 +812,7 @@ export function SweepModal({ c, source, traits, initial, phase, refCode, onClose
   const toggle = (t, v) => setPicked((p) => toggleTrait(p, t, v));
   const chosen = Object.values(picked).reduce((n, v) => n + v.length, 0);
   // As many as match right now (the count can't go past that).
-  const max = preview ? Math.max(1, Math.min(10_000, preview.matches)) : null;
+  const max = preview ? Math.max(1, Math.min(1_000_000, preview.matches)) : null;
   const [over, setOver] = useState(false); // asked for more than there are: the box shows the most
   useEffect(() => {
     if (max != null && count > max) {
@@ -883,11 +896,11 @@ export function SweepModal({ c, source, traits, initial, phase, refCode, onClose
                 −
               </button>
               <input className="input sweep-n" inputMode="numeric" value={count} onChange={(e) => {
-                const n = Math.max(1, Number(e.target.value.replace(/[^0-9]/g, '').slice(0, 5)) || 1);
-                setOver(n > (max ?? 10_000));
-                setCount(Math.min(max ?? 10_000, n));
+                const n = Math.max(1, Number(e.target.value.replace(/[^0-9]/g, '').slice(0, 7)) || 1);
+                setOver(n > (max ?? 1_000_000));
+                setCount(Math.min(max ?? 1_000_000, n));
               }} aria-label="How many" />
-              <button type="button" className="btn ghost small-btn" disabled={max != null && count >= max} onClick={() => (setOver(false), setCount((n) => Math.min(max ?? 10_000, n + 1)))} aria-label="More">
+              <button type="button" className="btn ghost small-btn" disabled={max != null && count >= max} onClick={() => (setOver(false), setCount((n) => Math.min(max ?? 1_000_000, n + 1)))} aria-label="More">
                 +
               </button>
             </div>
@@ -1012,11 +1025,11 @@ export function FloorModal({ c, refCode, onClose, onStart }) {
               −
             </button>
             <input className="input sweep-n" inputMode="numeric" value={count} onChange={(e) => {
-                const n = Math.max(1, Number(e.target.value.replace(/[^0-9]/g, '').slice(0, 5)) || 1);
-                setOver(n > (max ?? 10_000));
-                setCount(Math.min(max ?? 10_000, n));
+                const n = Math.max(1, Number(e.target.value.replace(/[^0-9]/g, '').slice(0, 7)) || 1);
+                setOver(n > (max ?? 1_000_000));
+                setCount(Math.min(max ?? 1_000_000, n));
               }} aria-label="How many" />
-            <button type="button" className="btn ghost small-btn" disabled={max != null && count >= max} onClick={() => (setOver(false), setCount((n) => Math.min(max ?? 10_000, n + 1)))} aria-label="More">
+            <button type="button" className="btn ghost small-btn" disabled={max != null && count >= max} onClick={() => (setOver(false), setCount((n) => Math.min(max ?? 1_000_000, n + 1)))} aria-label="More">
               +
             </button>
           </div>
