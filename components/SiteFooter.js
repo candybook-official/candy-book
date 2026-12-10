@@ -9,7 +9,6 @@ const MENU = [
   { href: '/', label: 'Explore' },
   { href: '/market', label: 'Marketplace' },
   { href: '/upcoming', label: 'Upcoming mints' },
-  { href: '/watchlist', label: 'Watchlist', signedIn: true }, // signed-in only
   { href: '/ai', label: 'AI Generator' },
   { href: '/raffles', label: 'Raffles' },
   { href: '/leaderboard', label: 'Leaderboard' },

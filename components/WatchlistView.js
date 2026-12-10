@@ -8,8 +8,11 @@ import VerifiedIcon from './VerifiedIcon';
 import { useApi, useMe, usd } from './client';
 import { AlertButton } from './Growth';
 
-/** Your watchlist: starred collections with their floor, listings and the newest ones for sale. */
-export default function WatchlistView() {
+/**
+ * Your watchlist: starred collections with their floor, listings and the newest ones for sale.
+ * Shown on the wallet page, next to "Your NFTs" (embedded: no card of its own; onCount gets the total).
+ */
+export default function WatchlistView({ embedded = false, onCount = null }) {
   const me = useMe();
   const api = useApi();
   const top = useRef(null);
@@ -26,6 +29,7 @@ export default function WatchlistView() {
       .then((d) => {
         if (!live) return;
         setData(d);
+        onCount?.(d.total);
         setError('');
         if (d.pages < page) setPage(d.pages);
       })
@@ -33,12 +37,15 @@ export default function WatchlistView() {
     return () => {
       live = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me.authenticated, api, page, limit, tick]);
+
+  const box = embedded ? 'stack watch-empty' : 'card stack watch-empty';
 
   if (!me.ready) return <Loader label="Loading" />;
   if (!me.authenticated) {
     return (
-      <div className="card stack watch-empty">
+      <div className={box}>
         <p>Sign in to keep a watchlist: star collections and see their floor and newest listings here.</p>
         <button type="button" className="btn primary fit" onClick={me.login}>
           Sign in
@@ -50,8 +57,8 @@ export default function WatchlistView() {
   if (!data) return <Loader label="Loading your watchlist" />;
   if (!data.total) {
     return (
-      <div className="card stack watch-empty">
-        <p>Nothing here yet. Open a collection and press ☆ Watch to keep an eye on it.</p>
+      <div className={box}>
+        <p className={embedded ? 'note' : undefined}>Nothing here yet. Open a collection and press ☆ Watch to keep an eye on it.</p>
         <a className="btn primary fit" href="/">
           Explore collections
         </a>

@@ -8,14 +8,13 @@ import { useMe } from './client';
 export const DOCS_HREF = process.env.NEXT_PUBLIC_DOCS_URL || '/docs';
 
 // The pages either side of the AI Generator, in order. Dashboard only shows for creators (anyone who has
-// started or launched a collection), Watchlist for anyone signed in, Admin for admins. The wallet is the balance button next to search.
+// started or launched a collection), Admin for admins. The wallet is the balance button next to search
+// (the watchlist is on the wallet page).
 const PAGES = [
   { href: '/', label: 'Explore', match: (p) => p === '/' || p.startsWith('/collections') || p.startsWith('/c/') || p.startsWith('/nft/') },
   { href: '/market', label: 'Marketplace', match: (p) => p.startsWith('/market') },
   { href: '/raffles', label: 'Raffles', match: (p) => p.startsWith('/raffles') },
   { href: '/create', label: 'Create', match: (p) => p.startsWith('/create') },
-  // wide: only in the top menu on wider laptops (see .nav-wide); always in the phone menu
-  { href: '/watchlist', label: 'Watchlist', match: (p) => p.startsWith('/watchlist'), signedIn: true, wide: true },
   { href: '/dashboard', label: 'Dashboard', match: (p) => p.startsWith('/dashboard'), creators: true },
   { href: '/admin', label: 'Admin', match: (p) => p.startsWith('/admin'), admins: true },
 ];

@@ -22,7 +22,7 @@ export default function manifest() {
       { name: 'Explore collections', url: '/', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
       { name: 'Marketplace', url: '/market', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
       { name: 'Raffles', url: '/raffles', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
-      { name: 'Watchlist', url: '/watchlist', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
+      { name: 'Watchlist', url: '/wallet?view=watchlist', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
     ],
   };
 }

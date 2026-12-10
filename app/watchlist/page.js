@@ -1,19 +1,6 @@
-import { pageMeta } from '../../lib/meta';
-import AppHeader from '../../components/AppHeader';
-import SiteFooter from '../../components/SiteFooter';
-import WatchlistView from '../../components/WatchlistView';
+import { redirect } from 'next/navigation';
 
-export const metadata = pageMeta({ title: 'Watchlist', description: 'Collections you starred: their floor, listings and the newest NFTs for sale.', path: '/watchlist', noindex: true });
-
+// The watchlist moved to the wallet page (next to "Your NFTs"). Old links and bookmarks land there.
 export default function WatchlistPage() {
-  return (
-    <div className="app-page">
-      <AppHeader />
-      <main className="container">
-        <h1 className="page-title">Watchlist</h1>
-        <WatchlistView />
-      </main>
-      <SiteFooter />
-    </div>
-  );
+  redirect('/wallet?view=watchlist');
 }
