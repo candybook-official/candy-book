@@ -157,7 +157,8 @@ export function MarketModal({ job, onClose }) {
   );
 }
 
-const CHUNK = 10; // transactions prepared at once; bigger runs are prepared in batches as they go
+const CHUNK = 25; // transactions prepared (and approved in the wallet) at once; bigger runs go in groups of this
+const SENDING = 25; // signed transactions sent at the same time (all of a group, so none go stale waiting)
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -167,9 +168,9 @@ const jobParts = (job) =>
 
 /**
  * Several transactions in one go (sweeps, mints, buy floor, the cart, bulk list). Any number: they're
- * prepared in batches of 10 just before you approve them (so none go stale), and each is sent as soon
- * as you approve it in your wallet. A job can have several parts (buy floor: listings, then the pool,
- * then the mint).
+ * prepared in groups of 25 just before you approve them (so none go stale). Each group is approved
+ * with one wallet prompt, then sent straight away. A job can have several parts (buy floor: listings,
+ * then the pool, then the mint).
  */
 export function BatchModal({ job, onClose }) {
   const me = useMe();
@@ -177,7 +178,6 @@ export function BatchModal({ job, onClose }) {
   const sign = useSigner(me.wallet);
   const parts = useRef(jobParts(job)).current;
   const total = parts.every((p) => p.count != null) ? parts.reduce((n, p) => n + p.count, 0) : null;
-  const [first, setFirst] = useState(null);
   const [items, setItems] = useState([]); // [{ id, summary, submitUrl }]
   const [topUp, setTopUp] = useState(null);
   const [lateTopUp, setLateTopUp] = useState(null);
@@ -187,7 +187,6 @@ export function BatchModal({ job, onClose }) {
   const [running, setRunning] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [finished, setFinished] = useState(false);
-  const started = useRef(false);
   const listRef = useRef(null);
 
   // Busy moments (rate limits): wait and try again a few times.
@@ -208,19 +207,6 @@ export function BatchModal({ job, onClose }) {
   );
   const prepareChunk = useCallback((part, n, done) => call(part.prepareUrl, part.body(n, done)), [call]);
 
-  useEffect(() => {
-    if (started.current || !me.wallet) return;
-    started.current = true;
-    const p = parts[0];
-    prepareChunk(p, p.count == null ? null : Math.min(CHUNK, p.count), 0)
-      .then((d) => {
-        if (d.needTopUp) return setTopUp(d.needTopUp);
-        setFirst(d);
-        setItems(d.batch.map((t) => ({ ...t, submitUrl: p.submitUrl })));
-        if (d.skipped?.length) setNotes(d.skipped);
-      })
-      .catch((e) => setError(e.message));
-  }, [me.wallet, parts, prepareChunk]);
 
   const set = (id, v) => setState((s) => ({ ...s, [id]: v }));
   const okCount = Object.values(state).filter((v) => v === 'done').length;
@@ -242,45 +228,61 @@ export function BatchModal({ job, onClose }) {
       for (;;) {
         const want = part.count == null ? null : Math.min(CHUNK, part.count - (part.fixed ? offset : done));
         if (want !== null && want <= 0) break;
+        // Each group is prepared right before it's signed, so its transactions are fresh.
+        const firstOfAll = pi === 0 && offset === 0;
         let chunk;
-        if (pi === 0 && offset === 0) chunk = first;
-        else {
-          try {
-            chunk = await prepareChunk(part, want, offset);
-          } catch (e) {
-            note(e.message);
-            if (part.fixed) {
-              offset += want;
-              continue;
-            }
-            break;
-          }
-          if (chunk.needTopUp) {
-            setLateTopUp(chunk.needTopUp);
+        try {
+          chunk = await prepareChunk(part, want, offset);
+        } catch (e) {
+          if (firstOfAll && parts.length === 1) {
+            setError(e.message);
             stop = true;
             break;
           }
-          setItems((list) => [...list, ...chunk.batch.map((t) => ({ ...t, submitUrl: part.submitUrl }))]);
-          chunk.skipped?.forEach(note);
-        }
-        for (let i = 0; i < chunk.batch.length; i++) {
-          const t = chunk.batch[i];
-          try {
-            set(t.id, 'signing');
-            const signed = await sign(t.transaction);
-            set(t.id, 'sending');
-            const r = await call(part.submitUrl, { id: t.id, signed });
-            if (r?.nft) got.push(r.nft);
-            set(t.id, 'done');
-          } catch (e) {
-            if (e instanceof WalletCancelled) {
-              // Stopped in the wallet: leave the rest (their holds run out in a few minutes).
-              for (const rest of chunk.batch.slice(i)) set(rest.id, 'skipped');
-              stop = true;
-              break;
-            }
-            set(t.id, e.message || 'Failed');
+          note(e.message);
+          if (part.fixed) {
+            offset += want;
+            continue;
           }
+          break;
+        }
+        if (chunk.needTopUp) {
+          if (firstOfAll && !got.length) setTopUp(chunk.needTopUp);
+          else setLateTopUp(chunk.needTopUp);
+          stop = true;
+          break;
+        }
+        setItems((list) => [...list, ...chunk.batch.map((t) => ({ ...t, submitUrl: part.submitUrl }))]);
+        chunk.skipped?.forEach(note);
+        // One wallet approval for the whole group, then send them (a few at a time) before they go stale.
+        let signed = null;
+        if (chunk.batch.length) {
+          for (const t of chunk.batch) set(t.id, 'signing');
+          try {
+            signed = await sign.many(chunk.batch.map((t) => t.transaction));
+          } catch (e) {
+            // Stopped in the wallet (or it failed): leave these and the rest (their holds run out in a few minutes).
+            for (const t of chunk.batch) set(t.id, 'skipped');
+            if (!(e instanceof WalletCancelled)) note(e.message || "Your wallet couldn't sign");
+            stop = true;
+          }
+        }
+        if (signed) {
+          const queue = chunk.batch.map((t, i) => [t, signed[i]]);
+          const send = async () => {
+            for (let next = queue.shift(); next; next = queue.shift()) {
+              const [t, tx] = next;
+              try {
+                set(t.id, 'sending');
+                const r = await call(part.submitUrl, { id: t.id, signed: tx });
+                if (r?.nft) got.push(r.nft);
+                set(t.id, 'done');
+              } catch (e) {
+                set(t.id, e.message || 'Failed');
+              }
+            }
+          };
+          await Promise.all(Array.from({ length: Math.min(SENDING, queue.length) }, send));
         }
         if (stop || part.count == null) break;
         done += chunk.batch.length;
@@ -297,7 +299,7 @@ export function BatchModal({ job, onClose }) {
 
   const label = (v) => (v === 'signing' ? 'Approve in your wallet…' : v === 'sending' ? 'Sending…' : v === 'done' ? 'Done ✓' : v === 'skipped' ? 'Skipped' : v);
   const count = total ?? items.length;
-  const later = total != null && total > items.length && !running && !finished ? total - items.length : 0;
+  const later = total != null && items.length > 0 && total > items.length && !running && !finished ? total - items.length : 0;
   return (
     <Modal title={job.title} onClose={() => !running && onClose(okCount > 0)}>
       {error ? (
@@ -319,8 +321,6 @@ export function BatchModal({ job, onClose }) {
             </a>
           </div>
         </div>
-      ) : !first ? (
-        <Loader small label="Getting the transactions ready" />
       ) : (
         <div className="stack">
           {(running || finished) && total != null && (
@@ -334,17 +334,20 @@ export function BatchModal({ job, onClose }) {
               </p>
             </div>
           )}
-          <ul className="list batch-list" ref={listRef}>
-            {items.map((t, i) => (
-              <li key={t.id} data-active={['signing', 'sending'].includes(state[t.id]) ? '1' : undefined}>
-                <span className="small">
-                  <strong>{i + 1}.</strong> {t.summary}
-                </span>
-                {state[t.id] && <span className={`pill-s batch-state ${state[t.id] === 'done' ? 'ok' : ['signing', 'sending'].includes(state[t.id]) ? '' : 'bad'}`}>{label(state[t.id])}</span>}
-              </li>
-            ))}
-          </ul>
-          {later > 0 && <p className="note small">And {later.toLocaleString('en-US')} more, prepared 10 at a time as you go.</p>}
+          {running && !items.length && <Loader small label="Getting the transactions ready" />}
+          {items.length > 0 && (
+            <ul className="list batch-list" ref={listRef}>
+              {items.map((t, i) => (
+                <li key={t.id} data-active={['signing', 'sending'].includes(state[t.id]) ? '1' : undefined}>
+                  <span className="small">
+                    <strong>{i + 1}.</strong> {t.summary}
+                  </span>
+                  {state[t.id] && <span className={`pill-s batch-state ${state[t.id] === 'done' ? 'ok' : ['signing', 'sending'].includes(state[t.id]) ? '' : 'bad'}`}>{label(state[t.id])}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {later > 0 && <p className="note small">And {later.toLocaleString('en-US')} more, in groups of {CHUNK} as you go.</p>}
           {notes.length > 0 && <p className="note small">Left out: {notes.join(' · ')}</p>}
           {lateTopUp && (
             <p className="warn">
@@ -360,7 +363,7 @@ export function BatchModal({ job, onClose }) {
             </>
           ) : (
             <>
-              <p className="note small">Your wallet asks you to approve each one in turn. Each is sent as soon as you approve it.</p>
+              <p className="note small">{count > 1 ? `Your wallet asks you to approve them together, up to ${CHUNK} in one prompt. They're sent as soon as you approve.` : "Your wallet asks you to approve it. It's sent as soon as you approve."}</p>
               <div className="row">
                 <button type="button" className="btn ghost grow" disabled={running} onClick={() => onClose(false)}>
                   Cancel
@@ -540,7 +543,13 @@ export const jobs = {
     actionLabel: 'Buy',
     doneText: "Bought! They're in your wallet.",
   }),
-  bulkList: (items) => ({ title: `List ${items.length} NFTs`, batch: true, body: { action: 'bulk_list', items }, actionLabel: 'List', doneText: "Listed! They're on the marketplace now." }),
+  bulkList: (items) => ({
+    title: `List ${items.length} NFTs`,
+    batch: true,
+    parts: [{ ...MARKET, count: items.length, fixed: true, body: (n, from) => ({ action: 'bulk_list', items: items.slice(from, from + n) }) }],
+    actionLabel: 'List',
+    doneText: "Listed! They're on the marketplace now.",
+  }),
   accept: (o, asset) => ({ title: 'Accept this offer', body: { action: 'accept', offerId: o.id, asset }, actionLabel: 'Accept', doneText: 'Sold! The payment is in your wallet.' }),
   acceptPick: (o, c) => ({ title: 'Accept this offer', body: { action: 'accept', offerId: o.id }, pick: { c }, ask: null, actionLabel: 'Accept', doneText: 'Sold! The payment is in your wallet.' }),
   poolBuy: (c, asset, name) => ({ title: `Buy ${name || 'NFT'} from the pool`, body: { collectionId: c, action: 'buy', asset }, prepareUrl: '/api/pool/prepare', submitUrl: '/api/pool/submit', actionLabel: 'Buy', doneText: "Bought! It's in your wallet." }),
@@ -945,7 +954,7 @@ export function SweepModal({ c, source, traits, initial, phase, refCode, onClose
             {preview?.count ? `${mint ? 'Mint' : 'Sweep'} ${preview.count}` : 'Sweep'}
           </button>
         </div>
-        <p className="note small">Your wallet asks you to approve each {mint ? 'mint' : 'buy'} in turn{count > 10 ? "; they're prepared 10 at a time" : ''}.</p>
+        <p className="note small">Your wallet asks you to approve them together{count > CHUNK ? `, up to ${CHUNK} in one prompt` : ' in one prompt'}.</p>
       </div>
     </Modal>
   );
@@ -1067,7 +1076,7 @@ export function FloorModal({ c, refCode, onClose, onStart }) {
             </button>
           )}
         </div>
-        <p className="note small">Paid in ${symbol} at the live price, plus the fee. Your wallet asks you to approve each one in turn.</p>
+        <p className="note small">Paid in ${symbol} at the live price, plus the fee. Your wallet asks you to approve them together, up to {CHUNK} in one prompt.</p>
       </div>
     </Modal>
   );

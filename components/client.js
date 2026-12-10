@@ -59,24 +59,52 @@ function signError(e) {
 export function useSigner(walletAddress) {
   const { wallets } = useWallets();
   const { signTransaction } = useSignTransaction();
-  return async (txBase64) => {
+  const walletFor = () => {
     const wallet = wallets.find((w) => w.address === walletAddress);
     if (!wallet) {
       throw new Error(wallets.length ? "Your account wallet isn't connected. Reconnect it and try again." : 'No Solana wallet connected. Sign in again.');
     }
-    const isPrivyWallet = 'privy:' in (wallet.standardWallet?.features ?? {});
+    return wallet;
+  };
+  const input = (wallet, txBase64) => ({
+    transaction: b64ToBytes(txBase64),
+    wallet,
+    chain: clusterName === 'mainnet' ? 'solana:mainnet' : 'solana:devnet',
+    ...('privy:' in (wallet.standardWallet?.features ?? {}) ? { options: { uiOptions: { showWalletUIs: false } } } : {}),
+  });
+  const sign = async (txBase64) => {
+    const wallet = walletFor();
     try {
-      const { signedTransaction } = await signTransaction({
-        transaction: b64ToBytes(txBase64),
-        wallet,
-        chain: clusterName === 'mainnet' ? 'solana:mainnet' : 'solana:devnet',
-        ...(isPrivyWallet ? { options: { uiOptions: { showWalletUIs: false } } } : {}),
-      });
+      const { signedTransaction } = await signTransaction(input(wallet, txBase64));
       return bytesToB64(signedTransaction);
     } catch (e) {
       throw signError(e);
     }
   };
+  /**
+   * Several transactions with one approval: Phantom, Solflare and the like show a single "Approve N
+   * transactions" prompt (Candybook account wallets sign without a prompt). Wallets that can't sign a
+   * group are asked one at a time instead. Returns the signed transactions in the same order.
+   */
+  sign.many = async (txs) => {
+    if (txs.length === 1) return [await sign(txs[0])];
+    const wallet = walletFor();
+    let out;
+    try {
+      out = await signTransaction(...txs.map((t) => input(wallet, t)));
+    } catch (e) {
+      const err = signError(e);
+      if (err instanceof WalletCancelled) throw err;
+      out = null; // this wallet can't sign a group: fall back to one by one
+    }
+    if (Array.isArray(out) && out.length === txs.length && out.every((o) => o?.signedTransaction?.length)) {
+      return out.map((o) => bytesToB64(o.signedTransaction));
+    }
+    const signed = [];
+    for (const t of txs) signed.push(await sign(t));
+    return signed;
+  };
+  return sign;
 }
 
 /** Signs a text message with the user's account wallet (no transaction, no fee). Returns the base58 signature. */

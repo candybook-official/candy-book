@@ -86,7 +86,7 @@ function MintPanel({ c, pool, onMinted, picked, onUnpick }) {
   const shown = visible.length ? visible : c.phases;
   const pickMode = c.mintMode === 'pick';
   // Several at once: random mints (or a random pick where buyers pick), as many as are left (and your
-  // wallet limit allows). Big runs are prepared 10 at a time as you approve them.
+  // wallet limit allows). Big runs are prepared and approved in groups of 25.
   const canMany = !(pickMode && picked);
   const maxFor = (e) => Math.max(1, Math.min(c.supply - c.minted, e?.limit ? Math.max(1, e.limit - e.minted) : Infinity));
   const stepUsd = pool ? (pool.startUsd * pool.stepPct) / 100 : 0;

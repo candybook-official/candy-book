@@ -234,7 +234,7 @@ function Minting() {
         <li>You pay the NFT&apos;s rent and the network fee in SOL (about 0.003 SOL for Core, 0.012 for Legacy, almost nothing for Compressed).</li>
         <li>Where buyers pick, choose the exact NFT. Otherwise you get a random one.</li>
         <li>
-          Mint up to 10 at once: set How many before you press Mint (random mints, or random picks where buyers pick). Each is its own transaction at the price it would cost one by one,
+          Mint as many as you like at once: set How many before you press Mint (random mints, or random picks where buyers pick). Each is its own transaction at the price it would cost one by one,
           so on a bonding curve each one costs a step more.
         </li>
         <li>The collection page shows every NFT in the collection with its rarity rank and traits, and which ones are minted already. Filter by trait or show only the ones not minted yet.</li>
@@ -344,7 +344,7 @@ function Marketplace() {
       <ul>
         <li>The buyer pays the price plus the fee (2.5%, or 1.5% for holders).</li>
         <li>
-          <strong>Sweep</strong>: buy the cheapest 1 to 10 listings of a collection, optionally under a max price.
+          <strong>Sweep</strong>: buy the cheapest listings of a collection, as many as you like, optionally under a max price.
         </li>
         <li>Filter listings by traits and sort by price or rarity.</li>
       </ul>
@@ -513,7 +513,7 @@ function ApiTrading({ L, site }) {
       </ol>
       <p>
         Sweeps, bulk listings, the cart (<code>/tx/buy-many</code>), mints (<code>/tx/mint</code>, <code>/tx/mint-sweep</code>) and buy floor (<code>/tx/buy-floor</code>) return{' '}
-        <code>{`{ batch: [{ id, transaction, summary }, ...] }`}</code>: sign and submit each one. Each call prepares up to 10; to get more, call again once those are submitted.
+        <code>{`{ batch: [{ id, transaction, summary }, ...] }`}</code>: sign and submit each one. Each call prepares up to 25; sign them together and submit them right away, then call again for more.
       </p>
       <Note>Trades always act for the wallet of the account that owns the key. To trade from a bot, sign in to Candybook once with that bot&apos;s wallet and make the key there.</Note>
       <h2>Example (Node.js)</h2>
