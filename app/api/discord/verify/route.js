@@ -4,7 +4,7 @@ import { DiscordError, linkAndSync, unlink, verifyInfo } from '../../../../lib/d
 export const dynamic = 'force-dynamic';
 
 /** GET ?t=<verify link>: the server's name and holder roles. */
-export const GET = route(async ({ request }) => verifyInfo(new URL(request.url).searchParams.get('t')), { auth: false });
+export const GET = route(async ({ request }) => verifyInfo(new URL(request.url).searchParams.get('t')), { auth: false, scope: 'discord-verify', max: 30 });
 
 /** Body: { t } links the signed-in wallet to the Discord account and gives roles · { action: 'unlink' } removes every link. */
 export const POST = route(

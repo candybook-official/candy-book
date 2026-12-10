@@ -26,5 +26,5 @@ export const GET = route(
     ]);
     return { pool: state, items, all, traits: facets, rarity: Boolean(ranked), ...pageInfo(total, page, limit) };
   },
-  { auth: false }
+  { auth: false, scope: 'pool', max: 240 }
 );

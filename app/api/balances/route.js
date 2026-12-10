@@ -1,3 +1,4 @@
+import { limitIp } from '../../../lib/rate-limit';
 import { PublicKey } from '@solana/web3.js';
 import { getSolBalance, getTokenBalance, toPublicKey } from '../../../lib/solana';
 import { getPrices } from '../../../lib/price';
@@ -7,6 +8,8 @@ export const dynamic = 'force-dynamic';
 
 // GET /api/balances?wallet=<address>
 export async function GET(request) {
+  const blocked = limitIp(request, 'balances', 120);
+  if (blocked) return blocked;
   const owner = toPublicKey(new URL(request.url).searchParams.get('wallet'));
   if (!owner) return Response.json({ error: 'Invalid wallet address' }, { status: 400 });
   try {

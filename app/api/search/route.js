@@ -65,5 +65,5 @@ export const GET = route(
     );
     return { collections: rows.map(view), profiles, address: null };
   },
-  { auth: false }
+  { auth: false, scope: 'search', max: 120 }
 );

@@ -261,9 +261,11 @@ export function BatchModal({ job, onClose }) {
           try {
             signed = await sign.many(chunk.batch.map((t) => t.transaction));
           } catch (e) {
-            // Stopped in the wallet (or it failed): leave these and the rest (their holds run out in a few minutes).
+            // Stopped in the wallet (or it failed): nothing in this group was signed, so hand back what it
+            // held (the NFTs, listings or curve steps) for other buyers straight away, and stop.
             for (const t of chunk.batch) set(t.id, 'skipped');
             if (!(e instanceof WalletCancelled)) note(e.message || "Your wallet couldn't sign");
+            api('/api/holds/release', { method: 'POST', body: { ids: chunk.batch.map((t) => t.id) } }).catch(() => undefined);
             stop = true;
           }
         }

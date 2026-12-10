@@ -10,5 +10,5 @@ export const GET = route(
     if (!isAddress(params.address)) throw new NftError("That isn't an NFT address");
     return { nft: await nftByAddress(params.address) };
   },
-  { auth: false }
+  { auth: false, scope: 'nft', max: 180 }
 );

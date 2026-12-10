@@ -8,6 +8,7 @@ import SearchButton from './SearchButton';
 import CandySky from './CandySky';
 import SearchModal from './SearchModal';
 import WalletBalance from './WalletBalance';
+import NotificationBell from './NotificationBell';
 
 export default function AppHeader() {
   return (
@@ -35,6 +36,7 @@ export default function AppHeader() {
           <span className="phone-only">
             <WalletBalance mobile />
           </span>
+          <NotificationBell />
           <ThemeToggle floating />
           <MobileMenu />
         </div>

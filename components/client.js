@@ -358,6 +358,12 @@ export function useTxFlow(walletAddress, { prepareUrl, prepareBody, submitUrl })
   const lastBody = useRef(null);
 
   const fail = (e) => setError(e instanceof WalletCancelled ? 'You cancelled in your wallet. Nothing was charged.' : e.message);
+  // A prepared transaction that was never signed: hand back what it held (an NFT, a listing, a curve step).
+  const releaseHold = (p) => {
+    if (p?.id) api('/api/holds/release', { method: 'POST', body: { ids: [p.id] } }).catch(() => undefined);
+  };
+  const unsigned = useRef(null); // the prepared one not yet signed, if any
+  useEffect(() => () => releaseHold(unsigned.current), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** `body` overrides prepareBody (e.g. which phase to mint in); a top-up re-prepares with the same body. */
   async function prepare(body) {
@@ -372,6 +378,7 @@ export function useTxFlow(walletAddress, { prepareUrl, prepareBody, submitUrl })
         setStage('topup');
       } else {
         setPrepared(p);
+        unsigned.current = p;
         setStage('review');
       }
     } catch (e) {
@@ -403,7 +410,16 @@ export function useTxFlow(walletAddress, { prepareUrl, prepareBody, submitUrl })
     setBusy(true);
     setError('');
     try {
-      const signed = await sign(prepared.transaction);
+      let signed;
+      try {
+        signed = await sign(prepared.transaction);
+      } catch (e) {
+        // Not signed (cancelled, or the wallet failed): nothing can land, so hand back what it held.
+        releaseHold(prepared);
+        unsigned.current = null;
+        throw e;
+      }
+      unsigned.current = null;
       const r = await api(submitUrl, { method: 'POST', body: { id: prepared.id, signed } });
       setResult(r);
       setStage('done');
@@ -419,6 +435,8 @@ export function useTxFlow(walletAddress, { prepareUrl, prepareBody, submitUrl })
   }
 
   function reset() {
+    releaseHold(unsigned.current);
+    unsigned.current = null;
     setStage('idle');
     setPrepared(null);
     setTopUp(null);

@@ -11,6 +11,7 @@ import { Modal, TxSteps, short, solscanAccount, solscanTx, symbol, useApi, useMe
 import Loader from './Loader';
 import Img from './Img';
 import { LoadError } from './ErrorScreen';
+import WatchStar from './WatchStar';
 
 // Public collection page: details, mint phases (with your eligibility), referral link, your NFTs, marketplace, analytics.
 
@@ -1168,6 +1169,7 @@ function ExternalCollection({ c, version, onTraded }) {
               </a>
             )}
             <span className="pill-s">{STANDARD_LABEL[c.standard] ?? 'NFT'}</span>
+            <WatchStar collectionId={c.id} />
             {c.claimed ? (
               <span className="pill-s" title="The team behind this collection proved they own it">
                 Claimed by its team
@@ -1254,6 +1256,7 @@ export default function CollectionView({ slug }) {
             )}
             <span className="pill-s">{c.royaltyPct}% royalty</span>
             <span className="pill-s">{STANDARD_LABEL[c.standard] ?? 'Metaplex Core'}</span>
+            <WatchStar collectionId={c.id} />
           </div>
         </div>
       </div>

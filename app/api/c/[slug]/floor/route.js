@@ -16,5 +16,5 @@ export const GET = route(
     const user = await getRequestUser(request).catch(() => null);
     return floorPlan(user, c, new URL(request.url).searchParams.get('count'));
   },
-  { auth: false }
+  { auth: false, scope: 'floor', max: 40 }
 );

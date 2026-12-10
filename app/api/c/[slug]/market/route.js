@@ -26,5 +26,5 @@ export const GET = route(
     });
     return { ...market, ...pageInfo(market.matched, page, limit) };
   },
-  { auth: false }
+  { auth: false, scope: 'market', max: 240 }
 );

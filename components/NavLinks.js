@@ -8,12 +8,14 @@ import { useMe } from './client';
 export const DOCS_HREF = process.env.NEXT_PUBLIC_DOCS_URL || '/docs';
 
 // The pages either side of the AI Generator, in order. Dashboard only shows for creators (anyone who has
-// started or launched a collection), Admin for admins. The wallet is the balance button next to search.
+// started or launched a collection), Watchlist for anyone signed in, Admin for admins. The wallet is the balance button next to search.
 const PAGES = [
   { href: '/', label: 'Explore', match: (p) => p === '/' || p.startsWith('/collections') || p.startsWith('/c/') || p.startsWith('/nft/') },
   { href: '/market', label: 'Marketplace', match: (p) => p.startsWith('/market') },
   { href: '/raffles', label: 'Raffles', match: (p) => p.startsWith('/raffles') },
   { href: '/create', label: 'Create', match: (p) => p.startsWith('/create') },
+  // wide: only in the top menu on wider laptops (see .nav-wide); always in the phone menu
+  { href: '/watchlist', label: 'Watchlist', match: (p) => p.startsWith('/watchlist'), signedIn: true, wide: true },
   { href: '/dashboard', label: 'Dashboard', match: (p) => p.startsWith('/dashboard'), creators: true },
   { href: '/admin', label: 'Admin', match: (p) => p.startsWith('/admin'), admins: true },
 ];
@@ -22,8 +24,9 @@ const AI = { href: '/ai', label: 'AI Generator', match: (p) => p === '/ai' || p.
 
 function PageLink({ l, path }) {
   const on = l.match(path);
+  const cls = [on && 'on', l.wide && 'nav-wide'].filter(Boolean).join(' ');
   return (
-    <Link href={l.href} className={on ? 'on' : undefined} aria-current={on ? 'page' : undefined}>
+    <Link href={l.href} className={cls || undefined} aria-current={on ? 'page' : undefined}>
       {l.label}
     </Link>
   );
@@ -48,7 +51,7 @@ function AiLink({ path }) {
 export default function NavLinks({ vertical = false }) {
   const path = usePathname() || '/';
   const me = useMe();
-  const pages = PAGES.filter((l) => (!l.creators || me.isCreator) && (!l.admins || me.isAdmin));
+  const pages = PAGES.filter((l) => (!l.signedIn || me.authenticated) && (!l.creators || me.isCreator) && (!l.admins || me.isAdmin));
   const half = Math.floor(pages.length / 2);
   const left = pages.slice(0, half);
   const right = pages.slice(half);

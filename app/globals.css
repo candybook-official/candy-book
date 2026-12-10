@@ -9315,3 +9315,426 @@ body:has(.cart-bar) {
     animation: none;
   }
 }
+
+/* ── Notifications: the bell in the header and its panel ── */
+.notif {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.notif-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 3px solid var(--outline);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.notif-btn:hover,
+.notif-btn.on {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 0 var(--outline);
+}
+
+.notif-btn:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.notif-badge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  border: 2px solid var(--outline);
+  background: var(--accent);
+  color: #FFF;
+  font-family: Fredoka, system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.notif-panel {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  z-index: 55;
+  width: min(380px, calc(100vw - 24px));
+  max-height: min(70vh, 540px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px;
+  border: 3px solid var(--outline);
+  background: var(--surface);
+  box-shadow: 0 6px 0 var(--outline);
+  overflow: hidden;
+}
+
+.notif-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px 10px;
+  border-bottom: 2px dashed var(--border);
+  font-family: Fredoka, system-ui, sans-serif;
+  font-size: 18px;
+}
+
+.notif-empty {
+  margin: 0;
+  padding: 18px 16px 20px;
+}
+
+.notif-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.notif-item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 26px 10px 10px;
+  border-radius: 14px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.notif-item:hover,
+.notif-item:focus-visible {
+  background: var(--bg);
+}
+
+.notif-item.unread {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+
+.notif-pic {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  font-size: 22px;
+}
+
+.notif-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.notif-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.notif-title {
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.notif-body {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.notif-time {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.notif-dot {
+  position: absolute;
+  top: 16px;
+  right: 10px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* Phones: the panel is a sheet across the screen, just under the header. */
+@media (max-width: 640px) {
+  .notif-btn {
+    width: 42px;
+    height: 42px;
+  }
+
+  .notif-panel {
+    position: fixed;
+    top: 76px;
+    left: 10px;
+    right: 10px;
+    width: auto;
+    max-height: calc(100dvh - 96px);
+  }
+}
+
+/* ── Watchlist: the star on a collection page and the /watchlist page ── */
+.watch-star {
+  gap: 6px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.watch-star.on {
+  background: #FFE27A;
+  border-color: var(--outline);
+  color: #3A2140;
+}
+
+.watch-star:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.watch-empty {
+  max-width: 560px;
+}
+
+.watch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: clamp(12px, 1.6vw, 20px);
+}
+
+.watch-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border-radius: 24px;
+  border: 3px solid var(--outline);
+  background: var(--surface);
+  box-shadow: 0 5px 0 var(--outline);
+}
+
+.watch-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.watch-cover {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  border: 2px solid var(--border);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  font-size: 26px;
+}
+
+.watch-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.watch-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.watch-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-family: Fredoka, system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--text);
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.watch-remove {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid var(--outline);
+  background: #FFE27A;
+  color: #3A2140;
+  cursor: pointer;
+}
+
+.watch-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.watch-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 14px;
+  border: 2px solid var(--border);
+  background: var(--bg);
+}
+
+.watch-stats strong {
+  font-family: Fredoka, system-ui, sans-serif;
+  font-size: 17px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.watch-newest {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.watch-nft {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.watch-nft img,
+.watch-nft > span[aria-hidden] {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+  background: var(--bg);
+  display: grid;
+  place-items: center;
+}
+
+.watch-none {
+  margin: 0;
+}
+
+/* Phones: with the bell in the header, the logo stands alone (the wordmark makes room)... */
+@media (max-width: 480px) {
+  .topbar.app:has(.notif) .wordmark.small {
+    display: none;
+  }
+}
+
+/* ...and on small phones the header buttons get a little smaller so everything stays on one row. */
+@media (max-width: 420px) {
+  .topbar.app:has(.notif) {
+    gap: 8px;
+  }
+  .topbar.app:has(.notif) .actions {
+    gap: 6px;
+  }
+  .topbar.app:has(.notif) .wallet-pill.m .wallet-pill-unit {
+    display: none;
+  }
+  .topbar.app:has(.notif) .wallet-pill.m {
+    height: 42px;
+    padding-right: 11px;
+  }
+  .topbar.app:has(.notif) .wallet-pill.m .wallet-pill-mark {
+    width: 28px;
+    height: 28px;
+  }
+  .topbar.app:has(.notif) .notif-btn,
+  .topbar.app:has(.notif) .theme-toggle,
+  .topbar.app:has(.notif) .menu-btn {
+    width: 42px;
+    height: 42px;
+  }
+}
+
+@media (max-width: 350px) {
+  .topbar.app:has(.notif) .brand svg {
+    width: 44px;
+    height: auto;
+  }
+  .topbar.app:has(.notif) .wallet-pill.m {
+    padding-right: 9px;
+  }
+  .topbar.app:has(.notif) .wallet-pill.m .wallet-pill-num {
+    font-size: 15px;
+  }
+  .topbar.app:has(.notif) .notif-btn,
+  .topbar.app:has(.notif) .theme-toggle,
+  .topbar.app:has(.notif) .menu-btn {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+/* Laptops: the Watchlist link joins the top menu once there's room for it (it's always in the phone menu,
+   on the Marketplace page and on every collection's star). */
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .nav.split .nav-wide {
+    display: none;
+  }
+}
+
+a.watch-star {
+  text-decoration: none;
+}
+
+/* Laptops, signed in (the bell is in the header): the menu takes the space between the logo and the
+   buttons instead of an exact third, so the extra button never pushes the header off the screen. */
+@media (min-width: 1280px) {
+  .topbar.app:has(.notif) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .topbar.app:has(.notif) > .nav {
+    justify-self: center;
+  }
+}

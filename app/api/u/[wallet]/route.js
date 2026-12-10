@@ -10,5 +10,5 @@ export const GET = route(
     const { page, limit } = pageParams(request.url, { size: 12 });
     return publicProfile(params.wallet, { page, limit });
   },
-  { auth: false }
+  { auth: false, scope: 'profile', max: 180 }
 );

@@ -14,5 +14,5 @@ export const GET = route(
     const { items, total } = await recentMints(c, { page, limit, q: new URL(request.url).searchParams.get('q') });
     return { items, ...pageInfo(total, page, limit) };
   },
-  { auth: false }
+  { auth: false, scope: 'minted', max: 120 }
 );

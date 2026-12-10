@@ -48,5 +48,5 @@ export const GET = route(
     ]);
     return { items, traits, rarity: Boolean(ranked), ...pageInfo(total, page, limit) };
   },
-  { auth: false }
+  { auth: false, scope: 'items', max: 240 }
 );

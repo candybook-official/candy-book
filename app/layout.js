@@ -19,6 +19,8 @@ export const dynamic = 'force-dynamic';
 export const metadata = {
   metadataBase: new URL(siteUrl),
   ...pageMeta(),
+  // Installed to the home screen (see app/manifest.js): opens full screen, named Candybook.
+  appleWebApp: { capable: true, title: 'Candybook', statusBarStyle: 'default' },
 };
 
 export const viewport = {
