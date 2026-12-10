@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS announcements (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY ann_collection (collection_id, created_at),
   KEY ann_status (status)
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS point_seasons (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS point_seasons (
   ends_at DATETIME NOT NULL,
   rewards VARCHAR(500) NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- An admin marks who was paid for a season (wallet, amount and the transaction).
 CREATE TABLE IF NOT EXISTS point_payouts (
@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS point_payouts (
   signature VARCHAR(100) NULL,
   paid_at DATETIME NULL,
   PRIMARY KEY (season_id, wallet)
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 ALTER TABLE market_trades ADD KEY trades_confirmed (status, confirmed_at);
 ALTER TABLE mints ADD KEY mints_confirmed (status, confirmed_at);

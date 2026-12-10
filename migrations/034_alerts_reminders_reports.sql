@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS price_alerts (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY alert_user (user_id),
   KEY alert_active (active, collection_id)
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS mint_reminders (
   user_id BIGINT UNSIGNED NOT NULL,
@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS mint_reminders (
   notified_at DATETIME NULL,
   PRIMARY KEY (user_id, collection_id),
   KEY reminder_pending (notified_at, collection_id)
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS collection_reports (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -37,4 +37,4 @@ CREATE TABLE IF NOT EXISTS collection_reports (
   handled_at DATETIME NULL,
   UNIQUE KEY report_once (collection_id, user_id),
   KEY report_status (status, created_at)
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

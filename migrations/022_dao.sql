@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS dao_proposals (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_dao_proposals_status (status, end_at),
   KEY idx_dao_proposals_wallet (wallet)
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Voting power per wallet for one proposal, fixed when the vote opened.
 CREATE TABLE IF NOT EXISTS dao_snapshots (
@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS dao_snapshots (
   delegate VARCHAR(44) NULL,                   -- set if they had handed their power to someone
   power INT UNSIGNED NOT NULL DEFAULT 0,       -- what they can vote with (own unless delegated + received)
   PRIMARY KEY (proposal_id, wallet)
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS dao_votes (
   proposal_id INT UNSIGNED NOT NULL,
@@ -50,14 +50,14 @@ CREATE TABLE IF NOT EXISTS dao_votes (
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (proposal_id, wallet),
   KEY idx_dao_votes_wallet (wallet)
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS dao_delegations (
   wallet VARCHAR(44) NOT NULL PRIMARY KEY,
   delegate VARCHAR(44) NOT NULL,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   KEY idx_dao_delegations_delegate (delegate)
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS dao_comments (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -67,4 +67,4 @@ CREATE TABLE IF NOT EXISTS dao_comments (
   hidden TINYINT(1) NOT NULL DEFAULT 0,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_dao_comments_proposal (proposal_id, created_at)
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
