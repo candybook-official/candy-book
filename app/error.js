@@ -7,6 +7,18 @@ import ErrorScreen from '../components/ErrorScreen';
 export default function Error({ error, reset }) {
   useEffect(() => {
     console.error(error);
+    // Tell the team about errors in the browser (ones with a digest came from the server, which reports them itself).
+    if (error?.digest) return;
+    try {
+      fetch('/api/client-error', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: error?.message, stack: error?.stack, digest: error?.digest, page: window.location.href }),
+        keepalive: true,
+      }).catch(() => undefined);
+    } catch {
+      // nothing to do
+    }
   }, [error]);
   return (
     <ErrorScreen

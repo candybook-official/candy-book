@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApi, useMe } from './client';
 import Img from './Img';
+import EmailSettings from './EmailSettings';
 
 /*
  * The bell in the header (signed in only): sales, offers on your NFTs, accepted offers, raffle wins and
@@ -29,6 +30,7 @@ export default function NotificationBell() {
   const api = useApi();
   const [data, setData] = useState(null);
   const [open, setOpen] = useState(false);
+  const [emails, setEmails] = useState(false);
   const box = useRef(null);
 
   const load = useCallback(() => {
@@ -129,8 +131,14 @@ export default function NotificationBell() {
               ))}
             </ul>
           )}
+          <div className="notif-foot">
+            <button type="button" className="link-btn small" onClick={() => (setOpen(false), setEmails(true))}>
+              ✉️ Email notifications
+            </button>
+          </div>
         </div>
       )}
+      {emails && <EmailSettings onClose={() => setEmails(false)} />}
     </div>
   );
 }

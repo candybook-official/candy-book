@@ -26,3 +26,14 @@ export async function register() {
   const { ensureGrowthWorker } = await import('./lib/growth-worker');
   ensureGrowthWorker();
 }
+
+// Server errors outside API routes (pages, server components, server actions) go to the team's alerts.
+export async function onRequestError(err, request, context) {
+  if (process.env.NEXT_RUNTIME !== 'nodejs') return;
+  try {
+    const { reportError } = await import('./lib/ops');
+    reportError(err, { path: `${request?.method ?? ''} ${request?.path ?? ''}`.trim() || context?.routePath, digest: err?.digest });
+  } catch {
+    // never break the response
+  }
+}

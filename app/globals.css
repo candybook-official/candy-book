@@ -9492,6 +9492,38 @@ body:has(.cart-bar) {
   background: var(--accent);
 }
 
+.notif-foot {
+  flex: none;
+  padding: 10px 16px 12px;
+  border-top: 2px dashed var(--border);
+  text-align: center;
+}
+
+/* Email notifications dialog */
+.email-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 2px solid var(--border);
+  border-radius: 16px;
+  background: var(--bg);
+}
+
+.email-now strong {
+  overflow-wrap: anywhere;
+}
+
+.code-input {
+  letter-spacing: 0.3em;
+  font-size: 20px;
+  font-weight: 600;
+  text-align: center;
+  max-width: 220px;
+}
+
 /* Phones: the panel is a sheet across the screen, just under the header. */
 @media (max-width: 640px) {
   .notif-btn {

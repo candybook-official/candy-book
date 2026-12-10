@@ -10,6 +10,7 @@ import VerifiedIcon from './VerifiedIcon';
 import RafflesAdmin from './admin/RafflesAdmin';
 import ReportsAdmin from './admin/ReportsAdmin';
 import PointsAdmin from './admin/PointsAdmin';
+import BackupsAdmin from './admin/BackupsAdmin';
 import DiscordAdmin from './admin/DiscordAdmin';
 import AiAdmin from './admin/AiAdmin';
 
@@ -33,6 +34,7 @@ const TABS = [
   ['logs', 'Logs'],
   ['api', 'API'],
   ['dao', 'DAO'],
+  ['backups', 'Backups'],
   ['settings', 'Settings'],
   ['history', 'Admin history'],
 ];
@@ -1655,6 +1657,7 @@ export default function AdminPanel() {
       {tab === 'logs' && <Logs />}
       {tab === 'api' && <ApiAdmin />}
       {tab === 'dao' && <DaoAdmin />}
+      {tab === 'backups' && <BackupsAdmin />}
       {tab === 'settings' && <Settings />}
       {tab === 'history' && <History />}
     </div>

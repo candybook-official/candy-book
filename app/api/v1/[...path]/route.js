@@ -7,6 +7,7 @@ import { PoolError } from '../../../../lib/pool';
 import { MintError } from '../../../../lib/mint';
 import { NftError } from '../../../../lib/nfts';
 import { DasError } from '../../../../lib/das';
+import { reportError } from '../../../../lib/ops';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,6 +56,7 @@ async function handle(request, ctx) {
     if (e instanceof ApiError) return send({ error: e.message, code: e.extra?.code ?? (e.status === 404 ? 'NOT_FOUND' : 'BAD_REQUEST') }, e.status, headers);
     if (KNOWN.some((K) => e instanceof K)) return send({ error: e.message, code: 'BAD_REQUEST' }, 400, headers);
     console.error(`[api v1] ${request.method} /${path.join('/')}`, e);
+    reportError(e, { path: `${request.method} /api/v1/${path.join('/')}` });
     return send({ error: 'Something went wrong on our side. Try again.', code: 'SERVER_ERROR' }, 500, headers);
   }
 }

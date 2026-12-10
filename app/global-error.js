@@ -10,6 +10,18 @@ const themeScript = `(function(){try{var t=localStorage.getItem('theme');if(t!==
 export default function GlobalError({ error, reset }) {
   useEffect(() => {
     console.error(error);
+    // Tell the team about errors in the browser (ones with a digest came from the server, which reports them itself).
+    if (error?.digest) return;
+    try {
+      fetch('/api/client-error', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: error?.message, stack: error?.stack, digest: error?.digest, page: window.location.href }),
+        keepalive: true,
+      }).catch(() => undefined);
+    } catch {
+      // nothing to do
+    }
   }, [error]);
   return (
     <html lang="en" data-theme="light" suppressHydrationWarning>
