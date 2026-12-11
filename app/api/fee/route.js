@@ -11,7 +11,7 @@ export async function GET(request) {
   const owner = toPublicKey(new URL(request.url).searchParams.get('wallet'));
   if (!owner) return Response.json({ error: 'Invalid wallet address' }, { status: 400 });
   try {
-    return Response.json(await quoteFee(owner));
+    return Response.json(await quoteFee(owner, { fresh: false }));
   } catch (e) {
     return Response.json({ error: e.message }, { status: 502 });
   }

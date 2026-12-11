@@ -1435,7 +1435,7 @@ function MarketCard({ data, setData }) {
   const monitorText = !mon.enabled
     ? data.cluster !== 'mainnet'
       ? 'off on devnet (no real market)'
-      : 'off: needs SOLANA_TRACKER_API_KEY'
+      : 'off'
     : mon.paused
       ? `stopped${mon.pausedAt ? ` since ${when(mon.pausedAt)}` : ''}`
       : m.graduated
@@ -1451,15 +1451,18 @@ function MarketCard({ data, setData }) {
       <div className="env-list">
         <EnvRow r={{ label: 'Buy / sell route', status: ['curve', 'amm', 'jupiter'].includes(m.route) ? 'ok' : 'warn', value: `${ROUTE_LABEL[m.route] ?? m.route}${m.override !== 'auto' ? ' · set by hand' : ''}${m.route === 'amm' && m.pool ? ` · ${short(m.pool.address)}` : ''}` }} />
         <EnvRow r={{ label: 'Graduated', status: m.graduated ? 'ok' : 'off', value: m.graduated ? `yes${m.graduatedAt ? ` · ${when(m.graduatedAt)}` : ''}` : 'not yet (still on pump.fun)' }} />
-        <EnvRow r={{ label: 'Price · market cap', status: m.priceUsd ? 'ok' : 'off', value: m.priceUsd ? `$${Number(m.priceUsd).toPrecision(4)} · ${compactUsd(m.mcapUsd)} · ${when(m.fetchedAt)}` : 'no reading yet' }} />
+        <EnvRow r={{ label: 'Price · market cap', status: m.priceUsd ? 'ok' : 'off', value: m.priceUsd ? `$${Number(m.priceUsd).toPrecision(4)} · ${compactUsd(m.mcapUsd)} · ${when(m.fetchedAt)}${m.marketSource ? ` · ${m.marketSource}` : ''}` : 'no reading yet' }} />
       </div>
 
       <div className="env-monitor">
         <span className="env-main">
-          <span className="env-label">Graduation monitor (Solana Tracker)</span>
+          <span className="env-label">Graduation monitor</span>
           <span className="note small block">{monitorText}</span>
           <span className="note small block">
-            Checks the market cap every 2 min, every 30s from {compactUsd(mon.watchMcapUsd)} and every 5s from {compactUsd(mon.closeMcapUsd)}, then confirms on-chain. Stops by itself once the token graduates.
+            Reads the market cap from the bonding curve on-chain every 2 min, every 30s from {compactUsd(mon.watchMcapUsd)} and every 5s from {compactUsd(mon.closeMcapUsd)}, then confirms graduation on-chain. Stops by itself once the token graduates.
+          </span>
+          <span className="note small block">
+            Solana Tracker is only a backup for when the chain can&apos;t be read: {m.trackerCalls ?? 0} of {m.trackerBudget} calls used this month.
           </span>
         </span>
         <button
@@ -1497,6 +1500,102 @@ function MarketCard({ data, setData }) {
           {diag.lines.map((l) => (
             <span key={l} className="block wrap-text">
               {l}
+            </span>
+          ))}
+        </div>
+      )}
+      {error && <p className="error">{error}</p>}
+    </div>
+  );
+}
+
+function PriceSourcesCard({ data, setData }) {
+  const api = useApi();
+  const ps = data.priceSources;
+  const [order, setOrder] = useState(ps?.order ?? []);
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const [test, setTest] = useState(null);
+  if (!ps) return null;
+  const off = Object.keys(ps.all).filter((id) => !order.includes(id));
+  const changed = JSON.stringify(order) !== JSON.stringify(ps.order);
+  const move = (i, d) =>
+    setOrder((o) => {
+      const n = [...o];
+      if (i + d < 0 || i + d >= n.length) return o;
+      [n[i], n[i + d]] = [n[i + d], n[i]];
+      return n;
+    });
+  async function run(body, key) {
+    setBusy(key);
+    setError('');
+    try {
+      const r = await api('/api/admin/env', { method: 'POST', body });
+      if (r.test) setTest(r.test);
+      else {
+        setData(r);
+        setOrder(r.priceSources.order);
+      }
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy('');
+    }
+  }
+  const fmt = (usd) => (usd >= 1 ? `$${usd.toFixed(2)}` : `$${Number(usd).toPrecision(4)}`);
+  return (
+    <div className="card stack">
+      <h3 className="section-title">Price sources</h3>
+      <p className="note small">
+        Where the ${data.current.symbol} price comes from, tried top to bottom until one answers. All free: Solana Tracker is never used for prices. A price is only looked up when someone pays (at most 15s old) or a page needs one (at most 2 min old). If
+        every source fails for a moment, the last good price keeps payments going (up to 5 min).
+      </p>
+      <div className="stack tight">
+        {order.map((id, i) => (
+          <div key={id} className="row gap-s" style={{ alignItems: 'center' }}>
+            <span className="env-label grow">
+              {i + 1}. {ps.all[id]}
+            </span>
+            <button type="button" className="btn ghost small-btn" disabled={i === 0 || !!busy} onClick={() => move(i, -1)} aria-label={`Move ${ps.all[id]} up`}>
+              ↑
+            </button>
+            <button type="button" className="btn ghost small-btn" disabled={i === order.length - 1 || !!busy} onClick={() => move(i, 1)} aria-label={`Move ${ps.all[id]} down`}>
+              ↓
+            </button>
+            <button type="button" className="btn ghost small-btn" disabled={order.length === 1 || !!busy} onClick={() => setOrder((o) => o.filter((x) => x !== id))}>
+              Off
+            </button>
+          </div>
+        ))}
+        {off.map((id) => (
+          <div key={id} className="row gap-s" style={{ alignItems: 'center', opacity: 0.6 }}>
+            <span className="env-label grow">{ps.all[id]} · off</span>
+            <button type="button" className="btn ghost small-btn" disabled={!!busy} onClick={() => setOrder((o) => [...o, id])}>
+              On
+            </button>
+          </div>
+        ))}
+      </div>
+      <div className="row wrap gap-s">
+        <button type="button" className="btn primary" disabled={!changed || !!busy} onClick={() => run({ action: 'price_sources', order }, 'save')}>
+          {busy === 'save' ? 'Saving…' : 'Save order'}
+        </button>
+        <button type="button" className="btn ghost" disabled={!!busy} onClick={() => run({ action: 'test_prices' }, 'test')}>
+          {busy === 'test' ? 'Asking every source…' : 'Test price sources'}
+        </button>
+      </div>
+      {test && (
+        <div className="env-diag mono">
+          <strong>SOL</strong>
+          {test.sol.map((r) => (
+            <span key={`s-${r.id}`} className="block wrap-text">
+              {r.ok ? '✓' : '✗'} {r.id}: {r.ok ? fmt(r.usd) : r.error} · {r.ms}ms
+            </span>
+          ))}
+          <strong>${data.current.symbol}</strong>
+          {test.token.map((r) => (
+            <span key={`t-${r.id}`} className="block wrap-text">
+              {r.ok ? '✓' : '✗'} {r.label}: {r.ok ? fmt(r.usd) : r.error} · {r.ms}ms
             </span>
           ))}
         </div>
@@ -1575,6 +1674,7 @@ function Environment() {
         <div className="stack">
           <TokenCard data={data} onDone={load} />
           <MarketCard data={data} setData={setData} />
+          <PriceSourcesCard key={(data.priceSources?.order ?? []).join()} data={data} setData={setData} />
           <LinksCard data={data} onDone={load} />
         </div>
         <div className="stack">

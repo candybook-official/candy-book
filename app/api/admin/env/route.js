@@ -8,6 +8,7 @@ import { envStatus } from '../../../../lib/env-status';
 import { getConnection } from '../../../../lib/solana';
 import { diagnoseMarket, marketSnapshot, pauseTokenMonitor, resumeTokenMonitor, setRouteOverride } from '../../../../lib/token-market';
 import { STARTED_AT } from '../../../../lib/started';
+import { setTokenSourceOrder, testPriceSources, tokenSourceOrder, TOKEN_SOURCES } from '../../../../lib/price';
 
 export const dynamic = 'force-dynamic';
 
@@ -66,8 +67,8 @@ async function saveAndRestart(values, legacy) {
 }
 
 async function view() {
-  const [groups, market] = await Promise.all([envStatus(), marketSnapshot().catch((e) => ({ error: e.message }))]);
-  return { groups, market, current: { ...publicRuntime(), tokenCa, symbol: tokenSymbol }, pm2: underPm2(), startedAt: STARTED_AT, cluster };
+  const [groups, market, order] = await Promise.all([envStatus(), marketSnapshot().catch((e) => ({ error: e.message })), tokenSourceOrder()]);
+  return { groups, market, priceSources: { order, all: TOKEN_SOURCES }, current: { ...publicRuntime(), tokenCa, symbol: tokenSymbol }, pm2: underPm2(), startedAt: STARTED_AT, cluster };
 }
 
 /** GET: the environment checklist, the token market and the values that can be changed here (admins only). */
@@ -86,6 +87,8 @@ export const GET = route(
  *       { action: 'monitor', on }                         → start / stop the graduation monitor
  *       { action: 'route', value: 'auto' | 'curve' | 'amm' } → pick where buys and sells go
  *       { action: 'recheck' }                             → look again where the token trades
+ *       { action: 'price_sources', order: [...] }         → which free price sources to use, in order
+ *       { action: 'test_prices' }                         → ask every price source once and show the answers
  */
 export const POST = route(
   async ({ request, user }) => {
@@ -129,6 +132,18 @@ export const POST = route(
         } catch (e) {
           throw new AdminError(e.message);
         }
+      case 'price_sources': {
+        let order;
+        try {
+          order = await setTokenSourceOrder(b.order);
+        } catch (e) {
+          throw new AdminError(e.message);
+        }
+        await audit(user, 'price_sources', null, { order });
+        return view();
+      }
+      case 'test_prices':
+        return { test: await testPriceSources() };
       default:
         throw new AdminError('Bad request');
     }
